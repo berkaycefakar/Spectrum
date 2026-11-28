@@ -12,6 +12,7 @@ struct SettingsView: View {
     @State private var showLogoutAlert = false
     @State private var showChangePassword = false
     @State private var showBlockedUsers = false
+    @State private var showNotifications = false
     @State private var showPaywall = false
     @ObservedObject private var premium = PremiumStore.shared
     @State private var showDeleteConfirmation = false
@@ -54,6 +55,11 @@ struct SettingsView: View {
                     }
 
                     section(String(localized: "Preferences", bundle: appStringsBundle)) {
+                        navRow(icon: "bell.badge.fill", tint: "#FF3B30",
+                               title: String(localized: "Notifications", bundle: appStringsBundle)) {
+                            showNotifications = true
+                        }
+                        rowDivider
                         languageRow
                     }
 
@@ -116,6 +122,12 @@ struct SettingsView: View {
             email = try? await SupabaseManager.shared.getCurrentUser()?.email
         }
         .sheet(isPresented: $showPaywall) { PaywallView() }
+        .sheet(isPresented: $showNotifications) {
+            NavigationStack {
+                NotificationSettingsView()
+            }
+            .preferredColorScheme(.dark)
+        }
         .sheet(isPresented: $showBlockedUsers) {
             NavigationStack {
                 BlockedUsersView()

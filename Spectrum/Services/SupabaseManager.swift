@@ -221,6 +221,8 @@ final class SupabaseManager {
             let user_id: UUID
             let environment: String
             let updated_at: Date
+            /// Push text is written on the server, so it needs to know which language to use.
+            let lang: String
         }
         #if DEBUG
         let env = "development"
@@ -229,12 +231,50 @@ final class SupabaseManager {
         #endif
         do {
             try await client.from("device_tokens")
-                .upsert(Row(token: token, user_id: user.id, environment: env, updated_at: Date()), onConflict: "token")
+                .upsert(Row(token: token, user_id: user.id, environment: env, updated_at: Date(), lang: Self.pushLanguage), onConflict: "token")
                 .execute()
             UserDefaults.standard.set(token, forKey: "spectrum.apnsToken")
         } catch {
             debugLog("Saving device token failed: \(error)")
         }
+    }
+
+    /// The app's language if one was picked in Settings, else the phone's.
+    nonisolated static var pushLanguage: String {
+        switch UserDefaults.standard.string(forKey: "spectrum.language") {
+        case "turkish": return "tr"
+        case "english": return "en"
+        default: return (Locale.preferredLanguages.first ?? "en").hasPrefix("tr") ? "tr" : "en"
+        }
+    }
+
+    // MARK: - Notification preferences
+
+    func fetchNotificationPrefs() async -> NotificationPrefs {
+        guard let user = try? await getCurrentUser() else { return NotificationPrefs() }
+        let rows: [NotificationPrefs] = (try? await client.from("notification_prefs")
+            .select("follows, likes, comments, replies, comment_likes, shares, friend_logs")
+            .eq("user_id", value: user.id).limit(1).execute().value) ?? []
+        return rows.first ?? NotificationPrefs()
+    }
+
+    func saveNotificationPrefs(_ prefs: NotificationPrefs) async throws {
+        guard let user = try await getCurrentUser() else { return }
+        nonisolated struct Row: Encodable, Sendable {
+            let user_id: UUID
+            let prefs: NotificationPrefs
+            let updated_at: Date
+            func encode(to encoder: Encoder) throws {
+                try prefs.encode(to: encoder)
+                var c = encoder.container(keyedBy: K.self)
+                try c.encode(user_id, forKey: .user_id)
+                try c.encode(updated_at, forKey: .updated_at)
+            }
+            enum K: String, CodingKey { case user_id, updated_at }
+        }
+        try await client.from("notification_prefs")
+            .upsert(Row(user_id: user.id, prefs: prefs, updated_at: Date()), onConflict: "user_id")
+            .execute()
     }
 
     // MARK: - Account Deletion

@@ -5400,6 +5400,206 @@
           }
         }
       }
+    },
+    "Notifications": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildirimler"
+          }
+        }
+      }
+    },
+    "People": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kişiler"
+          }
+        }
+      }
+    },
+    "New followers": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yeni takipçiler"
+          }
+        }
+      }
+    },
+    "When someone follows you": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Biri seni takip ettiğinde"
+          }
+        }
+      }
+    },
+    "Songs sent to you": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sana gönderilen şarkılar"
+          }
+        }
+      }
+    },
+    "When a friend sends you a song or album": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir arkadaşın sana şarkı ya da albüm gönderdiğinde"
+          }
+        }
+      }
+    },
+    "Friends' new logs": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arkadaşların yeni logları"
+          }
+        }
+      }
+    },
+    "When someone you follow logs a song or album": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Takip ettiğin biri şarkı ya da albüm logladığında"
+          }
+        }
+      }
+    },
+    "Your logs": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logların"
+          }
+        }
+      }
+    },
+    "Likes": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beğeniler"
+          }
+        }
+      }
+    },
+    "When someone likes your log": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Biri logunu beğendiğinde"
+          }
+        }
+      }
+    },
+    "When someone comments on your log": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Biri loguna yorum yaptığında"
+          }
+        }
+      }
+    },
+    "Conversations": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sohbetler"
+          }
+        }
+      }
+    },
+    "Replies": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yanıtlar"
+          }
+        }
+      }
+    },
+    "New comments on logs you commented on": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yorum yaptığın loglara gelen yeni yorumlar"
+          }
+        }
+      }
+    },
+    "Comment likes": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yorum beğenileri"
+          }
+        }
+      }
+    },
+    "When someone likes your comment": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Biri yorumunu beğendiğinde"
+          }
+        }
+      }
+    },
+    "Couldn't save. Check your connection.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kaydedilemedi. Bağlantını kontrol et."
+          }
+        }
+      }
+    },
+    "Notifications are off for Spectrum": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spectrum bildirimleri kapalı"
+          }
+        }
+      }
+    },
+    "Turn them on in iOS Settings": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS Ayarlar'dan aç"
+          }
+        }
+      }
     }
   },
   "version": "1.1"
