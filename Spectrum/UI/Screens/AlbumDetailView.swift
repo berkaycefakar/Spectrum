@@ -516,6 +516,9 @@ struct AlbumDetailView: View {
             }
             .navigationTitle(album.title)
             .navigationBarTitleDisplayMode(.inline)
+            // Solid bar: scrolled, the cover slid under a see-through Done button.
+            .toolbarBackground(Color.black, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") {

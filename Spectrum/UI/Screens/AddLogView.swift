@@ -69,9 +69,12 @@ struct AddLogView: View {
             GeometryReader { geo in
                 let height = geo.size.height
                 let isCompact = height < 700
-                let artworkSide = min(max(height * 0.26, 150), 220)
+                // The dial is taller than the old star row, and with the old sizes the stack ran
+                // past the sheet: centred, it spilled over the top and the grabber sat on the cover.
+                let artworkSide = min(max(height * 0.2, 120), 190)
                 let beamHeight = min(max(height * 0.15, 88), 140)
 
+                ScrollView {
                 VStack(spacing: isCompact ? 12 : 18) {
                     // Track Info & Artwork
                     VStack(spacing: isCompact ? 8 : 12) {
@@ -158,7 +161,7 @@ struct AddLogView: View {
                         SpectrumRatingControl(
                             rating: $rating,
                             accentColor: selectedColor,
-                            scale: isCompact ? 0.75 : 0.95
+                            scale: isCompact ? 0.7 : (height < 820 ? 0.82 : 0.92)
                         )
                     }
 
@@ -226,9 +229,15 @@ struct AddLogView: View {
                     .padding(.horizontal)
                 }
                 // Room under the sheet's grabber, so the cover doesn't sit right against it.
-                .padding(.top, isCompact ? 20 : 40)
+                .padding(.top, isCompact ? 20 : 34)
                 .padding(.bottom, 12)
-                .frame(width: geo.size.width, height: height)
+                .frame(width: geo.size.width)
+                .frame(minHeight: height)
+                }
+                // Fits on one screen on every phone we checked; scrolls only if it ever doesn't,
+                // instead of pushing the cover under the grabber.
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollDismissesKeyboard(.interactively)
             }
         }
         .task {
