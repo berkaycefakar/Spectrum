@@ -1,5 +1,6 @@
 import UIKit
 import UserNotifications
+import Combine
 import Supabase
 
 /// Push notifications: asks once, registers with APNs and stores this device's token in
@@ -33,6 +34,15 @@ final class PushManager: NSObject, UNUserNotificationCenterDelegate {
         Task { await SupabaseManager.shared.saveDeviceToken(token) }
     }
 
+    /// A tapped notification: open the screen it is about.
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse
+    ) async {
+        let route = response.notification.request.content.userInfo["route"] as? String
+        await MainActor.run { PushRouter.shared.open(route) }
+    }
+
     /// Show banners while the app is open too.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
@@ -42,7 +52,47 @@ final class PushManager: NSObject, UNUserNotificationCenterDelegate {
     }
 }
 
+/// Hands a tapped notification's destination to the UI. `ContentView` switches to Activity and
+/// `ActivityView` pushes the route onto its stack. Held until consumed, so a tap that launched
+/// the app still lands once the screens exist.
+@MainActor
+final class PushRouter: ObservableObject {
+    static let shared = PushRouter()
+    @Published var pending: AppRoute?
+
+    /// Routes come from the `push` Edge Function: `user:<uuid>`, `log:<reviewId>:<trackId>`,
+    /// `album:<collectionId>`, `artist:<name>`, `shares`.
+    func open(_ raw: String?) {
+        guard let raw else { return }
+        let parts = raw.split(separator: ":", maxSplits: 2).map(String.init)
+        switch parts.first {
+        case "user":
+            if parts.count > 1, let id = UUID(uuidString: parts[1]) { pending = .user(id) }
+        case "log":
+            if parts.count > 2, let id = UUID(uuidString: parts[1]), let track = Int64(parts[2]) {
+                pending = .activityLog(reviewId: id, trackId: track)
+            }
+        case "album":
+            if parts.count > 1, let id = Int64(parts[1]) { pending = .activityAlbum(id) }
+        case "artist":
+            if parts.count > 1 { pending = .artist(name: parts[1].removingPercentEncoding ?? parts[1], id: nil) }
+        case "shares":
+            pending = .shares
+        default:
+            break
+        }
+    }
+}
+
 final class AppDelegate: NSObject, UIApplicationDelegate {
+    /// The delegate has to be in place before launch finishes, or a tap that cold-starts the
+    /// app is delivered to nobody.
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = PushManager.shared
+        return true
+    }
+
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         Task { @MainActor in PushManager.shared.didRegister(token: deviceToken) }
     }

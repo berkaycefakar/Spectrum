@@ -7,6 +7,7 @@ struct ContentView: View {
     @State private var selectedTab = 0
     @State private var showAuthView = false
     @ObservedObject private var audioManager = AudioManager.shared
+    @ObservedObject private var pushRouter = PushRouter.shared
     /// Set when the mini-player is tapped; presents that track's page over whatever tab the
     /// user is on.
     @State private var nowPlayingTrack: Track?
@@ -143,6 +144,10 @@ struct ContentView: View {
         }
         .onChange(of: selectedTab) { _, newTab in
             TabBarScrollState.shared.activate(tab: newTab)
+        }
+        // A tapped notification: Activity is where social news lives, and its stack opens it.
+        .onReceive(pushRouter.$pending) { route in
+            if route != nil { selectedTab = 2 }
         }
         // Presented rather than pushed: the mini-player is above every tab's navigation
         // stack, so there is no one stack to push onto.

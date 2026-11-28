@@ -9,6 +9,7 @@ struct ActivityView: View {
     @State private var errorMessage: String?
     @State private var filter: ActivityFilter = .all
     @StateObject private var reselection = TabReselectionState.shared
+    @ObservedObject private var pushRouter = PushRouter.shared
     /// Value-based navigation so tapping Activity while already on it returns to the list.
     @State private var path = NavigationPath()
     /// `.font(.system(size:))` is frozen at whatever number you type — it ignores the
@@ -55,6 +56,14 @@ struct ActivityView: View {
                 await loadNotifications()
                 ActivityBadgeStore.shared.markSeen()
             }
+        }
+        .onReceive(pushRouter.$pending) { route in
+            guard let route else { return }
+            var fresh = NavigationPath()
+            fresh.append(route)
+            path = fresh
+            pushRouter.pending = nil
+            Task { await loadNotifications() }
         }
         .onChange(of: reselection.token(for: 2)) { _, _ in
             path = NavigationPath()
