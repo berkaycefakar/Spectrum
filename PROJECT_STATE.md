@@ -7,6 +7,29 @@
 
 ---
 
+## 🟢 DURUM — 28 Kasım 2026 (push bildirimleri canlı, build 22)
+
+**Push bildirimleri çalışıyor** (uçtan uca denendi, telefona ulaştı).
+- Anahtarlar: `6YY2836FJH` Production, topic `berkay.Spectrum` (TestFlight/App Store);
+  `JXPMVJ5KVY` Sandbox (Xcode build'leri). İkisi de `~/.appstoreconnect/private_keys/`.
+  Sandbox & Production tek anahtar olamadı: o seçenek yalnızca Team Scoped veriyor ve
+  Team Scoped sınırı dolu (Fuaye'nin anahtarı). İki anahtar bu yüzden.
+- Akış: tablo insert → `notify_push()` trigger → pg_net → Edge Function `push`
+  (`supabase/functions/push`) → APNs. Gizli değerler `supabase secrets` ve vault'ta
+  (`push_webhook_secret`). Migration: `Supabase_migration_push_notifications.sql` (uygulandı).
+- Türler: takip, beğeni, yorum, aynı loga gelen diğer yorumlar, yorum beğenisi, gönderilen
+  şarkı/albüm, arkadaşın yeni logu (varsayılan kapalı). Engelleme her iki yönde kontrol edilir,
+  beğeni/takip tekrarı 24 saatte bir kez. Metin telefonun/uygulamanın diline göre TR/EN.
+- Uygulama: Ayarlar → Bildirimler (tür başına anahtar, `notification_prefs`), bildirime
+  dokununca Activity sekmesinde ilgili log/profil/albüm açılır.
+- Elle gönderim: scratchpad `push.py` (venv `pv`).
+
+**Spectrum+ düğmesi** Debug ve TestFlight'ta görünür (`PremiumStore.showInTestFlight`).
+App Review de sandbox kullandığı için **incelemeye gidecek build'de bunu `false` yap.**
+Build 22 bu yüzden App Store sürümüne bağlanmadı; incelemede build 21 bağlı.
+
+Log ekranı: kadran büyüyünce şarkı log sayfası taşıp kapak tutamacın altına giriyordu, düzeltildi.
+
 ## 🟢 DURUM — 21 Kasım 2026 (güvenlik + sadece Apple/Google kayıt)
 
 Build 1.0 (14) yükleniyor/bağlanıyor. 11–13: Apple Music tarzı renkli arka plan, tam ekran kapak,
