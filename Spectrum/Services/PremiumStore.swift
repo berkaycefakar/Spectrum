@@ -11,13 +11,20 @@ import Combine
 final class PremiumStore: ObservableObject {
     static let shared = PremiumStore()
 
-    /// Master switch. Debug builds can flip it with `-spectrum.plus YES` to test the flow
-    /// against `Spectrum.storekit`.
+    /// Master switch.
+    /// - Debug builds: on (turn off with `-spectrum.plus NO`), against `Spectrum.storekit`.
+    /// - TestFlight: on while `showInTestFlight` is true, so testers can see where Spectrum+
+    ///   lives. The products don't exist in App Store Connect yet, so prices show "—" there.
+    /// - App Store: off.
+    /// App Review also runs with a sandbox receipt, so `showInTestFlight` must be false in the
+    /// build sent for review until the products and paid features are ready (docs/PREMIUM_PLAN.md).
+    static let showInTestFlight = true
+
     static var isOfferEnabled: Bool {
         #if DEBUG
-        UserDefaults.standard.bool(forKey: "spectrum.plus")
+        UserDefaults.standard.object(forKey: "spectrum.plus") as? Bool ?? true
         #else
-        false
+        showInTestFlight && Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
         #endif
     }
 
