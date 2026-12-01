@@ -22,7 +22,7 @@ final class PremiumStore: ObservableObject {
 
     static var isOfferEnabled: Bool {
         #if DEBUG
-        UserDefaults.standard.object(forKey: "spectrum.plus") as? Bool ?? true
+        UserDefaults.standard.object(forKey: "spectrum.plus") == nil ? true : UserDefaults.standard.bool(forKey: "spectrum.plus")
         #else
         showInTestFlight && Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
         #endif
