@@ -1,71 +1,123 @@
 import SwiftUI
 import StoreKit
+import Supabase
+
+/// What the year card on the paywall is drawn from: the user's own logs and favourite albums.
+/// Built by the caller when it already has them (Profile), otherwise loaded by the paywall.
+struct PlusCardData {
+    var covers: [URL] = []
+    var summary: SupabaseManager.UserLogSummary = .empty
+
+    /// Vibe colours by share of logs, most used first.
+    var vibeShares: [(hex: String, share: Double)] {
+        let all = summary.vibeColors
+        guard !all.isEmpty else { return VibePalette.colors.map { ($0, 1.0 / Double(VibePalette.colors.count)) } }
+        let counts = Dictionary(all.map { ($0.uppercased(), 1) }, uniquingKeysWith: +)
+        return counts.sorted { $0.value > $1.value }.map { ($0.key, Double($0.value) / Double(all.count)) }
+    }
+
+    /// Logs per month for the last twelve months, oldest first.
+    var monthlyCounts: [Int] {
+        let cal = Calendar.current
+        let now = Date()
+        return (0..<12).reversed().map { back in
+            guard let start = cal.date(byAdding: .month, value: -back, to: now),
+                  let range = cal.dateInterval(of: .month, for: start) else { return 0 }
+            return summary.entries.filter { range.contains($0.createdAt) }.count
+        }
+    }
+
+    @MainActor
+    static func load() async -> PlusCardData {
+        if DemoMode.isOn {
+            let covers = (DemoData.me.favoriteAlbumIds ?? []).compactMap { DemoData.albumsById[$0]?.artworkUrl600 }
+            return PlusCardData(covers: covers, summary: DemoData.summary)
+        }
+        guard let user = try? await SupabaseManager.shared.getCurrentUser() else { return PlusCardData() }
+        async let summary = SupabaseManager.shared.fetchUserLogSummary(userId: user.id)
+        let ids = (try? await SupabaseManager.shared.getProfile(userId: user.id))?.favoriteAlbumIds ?? []
+        let albums = await MusicService.shared.fetchAlbums(ids: ids)
+        return PlusCardData(covers: ids.compactMap { albums[$0]?.artworkUrl600 }, summary: await summary)
+    }
+}
 
 /// Spectrum+ sign-up. Only reachable when `PremiumStore.isOfferEnabled`.
 ///
-/// Swipeable: one page per thing Spectrum+ adds, each with a picture of it, then a last page
-/// listing all of it together. The button and price stay pinned underneath every page.
+/// The thing being sold is the hero: a year card made from the user's own logs, fanned over
+/// their monthly spectrum and their rating spread. One screen, no paging.
 ///
 /// Everything sold here is built from the user's own logs or changes how their profile looks.
 /// Nothing gates Apple Music content or access (Developer Program License Agreement
 /// 3.3.6(D)), so e.g. "export a list to Apple Music" is deliberately not a perk.
 struct PaywallView: View {
-    /// The user's logged vibe colours, most frequent first. Empty draws the default palette.
-    var vibeHexes: [String] = []
+    var card: PlusCardData? = nil
 
     @ObservedObject private var store = PremiumStore.shared
     @Environment(\.dismiss) private var dismiss
-    @State private var page = 0
+    @State private var data = PlusCardData()
     @State private var plan: PremiumStore.Plan = .yearly
     @State private var isBuying = false
     @State private var errorMessage: String?
+    @State private var appeared = false
 
-    private var palette: [Color] {
-        let hexes = vibeHexes.isEmpty ? VibePalette.colors : Array(vibeHexes.prefix(7))
-        return hexes.map { Color(hex: $0) }
-    }
-
-    private struct Page {
-        let title: LocalizedStringKey
-        let body: LocalizedStringKey
-    }
-
-    private let pages: [Page] = [
-        Page(title: "How was your year in music?",
-             body: "A card of your year: what you played most, your average, your colours. Share it in one tap."),
-        Page(title: "See your spectrum move.",
-             body: "The colours you picked, month by month. Which season sounded like what, at a glance."),
-        Page(title: "Stats on your own taste.",
-             body: "Your most-logged artists, genres and decades, and how your ratings drift over time."),
-        Page(title: "Find any log.",
-             body: "Search what you wrote, and filter by rating, colour, year or genre."),
-        Page(title: "Make your profile yours.",
-             body: "An animated profile photo and cover, your own profile colour, other app icons and the Plus badge."),
-        Page(title: "Everything in Spectrum+",
-             body: "Logging, ratings, comments and lists stay free for everyone.")
-    ]
+    private static let orange = Color(hex: "#FF9500")
+    private static let purple = Color(hex: "#9652FF")
 
     var body: some View {
-        VStack(spacing: 0) {
-            TabView(selection: $page) {
-                ForEach(pages.indices, id: \.self) { i in
-                    pageView(i).tag(i)
+        ScrollView {
+            VStack(spacing: 0) {
+                cardStack
+                    .frame(height: 380)
+                    .padding(.top, 34)
+
+                VStack(spacing: 8) {
+                    Text("Your year, on one card.", bundle: appStringsBundle)
+                        .font(.system(size: 29, weight: .heavy))
+                        .tracking(-0.6)
+                        .multilineTextAlignment(.center)
+                    Text("Plus monthly colours, deep stats and search across every log.", bundle: appStringsBundle)
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.62))
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
+                .padding(.horizontal, 30)
+
+                perks
+                    .padding(.top, 16)
+                    .padding(.horizontal, 18)
+
+                planToggle
+                    .padding(.top, 20)
+                    .padding(.horizontal, 18)
+
+                buyButton
+                    .padding(.top, 12)
+                    .padding(.horizontal, 18)
+
+                Text(priceLine)
+                    .font(.footnote)
+                    .foregroundStyle(.white.opacity(0.6))
+                    .padding(.top, 8)
+
+                if let errorMessage {
+                    Text(errorMessage).font(.footnote).foregroundStyle(Color(hex: "#FF6B6B")).padding(.top, 6)
+                }
+
+                legal
+                    .padding(.top, 12)
+                    .padding(.bottom, 16)
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
-
-            dots
-                .padding(.vertical, 14)
-
-            footer
+            .foregroundStyle(.white)
         }
-        .background(Color(hex: "#0B0B12").ignoresSafeArea())
+        .scrollBounceBehavior(.basedOnSize)
+        .background(background.ignoresSafeArea())
         .overlay(alignment: .topTrailing) {
             Button { dismiss() } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(.white)
-                    .frame(width: 34, height: 34)
+                    .frame(width: 32, height: 32)
                     .background(.white.opacity(0.12), in: Circle())
             }
             .padding(16)
@@ -73,110 +125,145 @@ struct PaywallView: View {
         }
         .preferredColorScheme(.dark)
         .onChange(of: store.isPlus) { _, plus in if plus { dismiss() } }
-        .task { if store.products.isEmpty { await store.loadProducts() } }
-    }
-
-    // MARK: - Pages
-
-    private func pageView(_ i: Int) -> some View {
-        VStack(spacing: 22) {
-            Group {
-                switch i {
-                case 0: YearCardArt(palette: palette)
-                case 1: MonthlySpectrumArt(palette: palette)
-                case 2: StatsArt()
-                case 3: SearchArt(palette: palette)
-                case 4: AppearanceArt(palette: palette)
-                default: summaryList
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            VStack(spacing: 8) {
-                Text(pages[i].title, bundle: appStringsBundle)
-                    .font(.system(size: 26, weight: .heavy))
-                    .tracking(-0.4)
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(.white)
-                Text(pages[i].body, bundle: appStringsBundle)
-                    .font(.subheadline)
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(.white.opacity(0.62))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.horizontal, 28)
-        }
-        .padding(.top, 60)
-    }
-
-    /// The last page: every perk, one per line.
-    private var summaryList: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            summaryRow("rectangle.portrait.on.rectangle.portrait.angled", "Year in review card")
-            summaryRow("chart.bar.fill", "Your spectrum, month by month")
-            summaryRow("person.2.wave.2", "Top artists, genres and decades")
-            summaryRow("chart.line.uptrend.xyaxis", "How your ratings change")
-            summaryRow("magnifyingglass", "Search and filter your logs")
-            summaryRow("sparkles.rectangle.stack", "Animated profile photo and cover")
-            summaryRow("paintpalette", "Your own profile colour")
-            summaryRow("app.badge", "Other app icons")
-            summaryRow("seal", "Plus badge on your profile")
-            summaryRow("star.bubble", "New features first")
-        }
-        .padding(20)
-        .frame(maxWidth: 340, alignment: .leading)
-        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 22))
-        .padding(.horizontal, 24)
-    }
-
-    private func summaryRow(_ symbol: String, _ text: LocalizedStringKey) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Color.spectrumAccent)
-                .frame(width: 24)
-            Text(text, bundle: appStringsBundle)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.white)
-            Spacer(minLength: 0)
+        .task {
+            if let card { data = card } else { data = await PlusCardData.load() }
+            withAnimation(.spring(response: 0.7, dampingFraction: 0.75)) { appeared = true }
+            if store.products.isEmpty { await store.loadProducts() }
         }
     }
 
-    private var dots: some View {
-        HStack(spacing: 6) {
-            ForEach(pages.indices, id: \.self) { i in
-                Capsule()
-                    .fill(i == page ? Color.white : Color.white.opacity(0.3))
-                    .frame(width: i == page ? 18 : 6, height: 6)
-            }
+    // MARK: - Background
+
+    private var background: some View {
+        ZStack {
+            Color(hex: "#0A090D")
+            RadialGradient(colors: [Self.orange.opacity(0.35), .clear], center: UnitPoint(x: 0.2, y: 0.18), startRadius: 0, endRadius: 320)
+            RadialGradient(colors: [Self.purple.opacity(0.33), .clear], center: UnitPoint(x: 0.92, y: 0.36), startRadius: 0, endRadius: 300)
         }
-        .animation(.snappy(duration: 0.25), value: page)
+    }
+
+    // MARK: - Cards
+
+    private var cardStack: some View {
+        ZStack {
+            MonthlyCard(counts: data.monthlyCounts, colors: data.vibeShares.prefix(6).map { Color(hex: $0.hex) })
+                .rotationEffect(.degrees(appeared ? -10 : -2))
+                .offset(x: appeared ? -78 : 0)
+            RatingsCard(ratings: data.summary.ratings)
+                .rotationEffect(.degrees(appeared ? 10 : 2))
+                .offset(x: appeared ? 78 : 0)
+            YearCard(data: data)
+                .rotationEffect(.degrees(-2))
+                .scaleEffect(appeared ? 1 : 0.9)
+        }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Page \(page + 1) of \(pages.count)", bundle: appStringsBundle))
+        .accessibilityLabel(Text("A preview of your year in music card", bundle: appStringsBundle))
     }
 
-    // MARK: - Footer
+    // MARK: - Perks
 
-    private var footer: some View {
-        VStack(spacing: 10) {
-            Button { Task { await buy() } } label: {
-                Group {
-                    if isBuying { ProgressView().tint(.black) }
-                    else { Text(ctaTitle).fontWeight(.bold) }
+    private var perks: some View {
+        FlowLayout(spacing: 7) {
+            chip("calendar", String(localized: "Year in review", bundle: appStringsBundle))
+            chip("chart.bar.fill", String(localized: "Monthly spectrum", bundle: appStringsBundle))
+            chip("person.2.fill", String(localized: "Top artists", bundle: appStringsBundle))
+            chip("magnifyingglass", String(localized: "Log search", bundle: appStringsBundle))
+            chip("paintpalette.fill", String(localized: "Profile colour", bundle: appStringsBundle))
+            chip("app.badge.fill", String(localized: "App icons", bundle: appStringsBundle))
+            chip("sparkles", String(localized: "Animated cover", bundle: appStringsBundle))
+        }
+    }
+
+    private func chip(_ symbol: String, _ title: String) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: symbol).font(.system(size: 11, weight: .semibold)).foregroundStyle(Self.orange)
+            Text(title).font(.footnote.weight(.medium))
+        }
+        .padding(.horizontal, 11)
+        .padding(.vertical, 7)
+        .background(.white.opacity(0.08), in: Capsule())
+        .overlay(Capsule().stroke(.white.opacity(0.1), lineWidth: 1))
+    }
+
+    // MARK: - Plans
+
+    private var planToggle: some View {
+        HStack(spacing: 0) {
+            planSegment(.yearly) {
+                HStack(spacing: 5) {
+                    Text("Yearly", bundle: appStringsBundle)
+                    if let saving = yearlySaving {
+                        Text(saving).font(.caption.weight(.bold)).foregroundStyle(plan == .yearly ? Color(hex: "#E06A00") : Self.orange)
+                    }
                 }
-                .foregroundStyle(.black)
+            }
+            planSegment(.monthly) { Text("Monthly", bundle: appStringsBundle) }
+        }
+        .padding(4)
+        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private func planSegment<L: View>(_ p: PremiumStore.Plan, @ViewBuilder label: () -> L) -> some View {
+        Button {
+            withAnimation(.snappy(duration: 0.22)) { plan = p }
+        } label: {
+            label()
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(plan == p ? .black : .white.opacity(0.6))
                 .frame(maxWidth: .infinity)
-                .frame(height: 56)
-                .background(Color.white, in: Capsule())
+                .frame(height: 38)
+                .background {
+                    if plan == p { RoundedRectangle(cornerRadius: 11).fill(.white) }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// "−44%" from the real prices; nothing if they haven't loaded.
+    private var yearlySaving: String? {
+        guard let y = store.products[.yearly]?.price, let m = store.products[.monthly]?.price, m > 0 else { return nil }
+        let pct = Int(((1 - (y as NSDecimalNumber).doubleValue / ((m as NSDecimalNumber).doubleValue * 12)) * 100).rounded())
+        return pct > 0 ? "−\(pct)%" : nil
+    }
+
+    private var buyButton: some View {
+        Button { Task { await buy() } } label: {
+            Group {
+                if isBuying { ProgressView().tint(.black) }
+                else { Text(ctaTitle).font(.headline) }
             }
-            .disabled(isBuying || store.products[plan] == nil)
+            .foregroundStyle(.black)
+            .frame(maxWidth: .infinity)
+            .frame(height: 54)
+            .background(Self.orange, in: RoundedRectangle(cornerRadius: 16))
+            .shadow(color: Self.orange.opacity(0.35), radius: 16, y: 6)
+        }
+        .disabled(isBuying || store.products[plan] == nil)
+        .opacity(store.products[plan] == nil ? 0.55 : 1)
+    }
 
-            priceLine
+    private var hasTrial: Bool {
+        plan == .yearly && store.products[.yearly]?.subscription?.introductoryOffer != nil
+    }
 
-            if let errorMessage {
-                Text(errorMessage).font(.footnote).foregroundStyle(Color(hex: "#FF6B6B"))
-            }
+    private var ctaTitle: String {
+        hasTrial ? String(localized: "Try 7 days free", bundle: appStringsBundle)
+                 : String(localized: "Subscribe", bundle: appStringsBundle)
+    }
 
+    private var priceLine: String {
+        let price = store.products[plan]?.displayPrice ?? "—"
+        let then = plan == .yearly
+            ? String(localized: "\(price)/year", bundle: appStringsBundle)
+            : String(localized: "\(price)/month", bundle: appStringsBundle)
+        return hasTrial
+            ? String(localized: "then \(then) · cancel anytime", bundle: appStringsBundle)
+            : String(localized: "\(then) · cancel anytime", bundle: appStringsBundle)
+    }
+
+    private var legal: some View {
+        VStack(spacing: 8) {
             HStack(spacing: 16) {
                 Button { Task { await store.restore() } } label: {
                     Text("Restore Purchases", bundle: appStringsBundle)
@@ -191,37 +278,8 @@ struct PaywallView: View {
                 .font(.caption2)
                 .foregroundStyle(.white.opacity(0.4))
                 .multilineTextAlignment(.center)
+                .padding(.horizontal, 28)
         }
-        .padding(.horizontal, 24)
-        .padding(.bottom, 12)
-    }
-
-    /// "Then 699 ₺/year · or monthly 99 ₺": the other plan is one tap away.
-    private var priceLine: some View {
-        let yearly = store.products[.yearly]?.displayPrice ?? "—"
-        let monthly = store.products[.monthly]?.displayPrice ?? "—"
-        return HStack(spacing: 4) {
-            Button { plan = .yearly } label: {
-                Text("\(yearly) a year", bundle: appStringsBundle)
-                    .fontWeight(plan == .yearly ? .bold : .regular)
-                    .foregroundStyle(plan == .yearly ? .white : .white.opacity(0.55))
-            }
-            Text("·").foregroundStyle(.white.opacity(0.4))
-            Button { plan = .monthly } label: {
-                Text("\(monthly) a month", bundle: appStringsBundle)
-                    .fontWeight(plan == .monthly ? .bold : .regular)
-                    .foregroundStyle(plan == .monthly ? .white : .white.opacity(0.55))
-            }
-        }
-        .font(.footnote)
-        .buttonStyle(.plain)
-    }
-
-    private var ctaTitle: String {
-        if plan == .yearly, store.products[.yearly]?.subscription?.introductoryOffer != nil {
-            return String(localized: "Try 1 week free", bundle: appStringsBundle)
-        }
-        return String(localized: "Subscribe", bundle: appStringsBundle)
     }
 
     private func buy() async {
@@ -235,222 +293,145 @@ struct PaywallView: View {
     }
 }
 
-// MARK: - Page art
+// MARK: - The three cards
 
-/// The shareable year card, fanned over two coloured cards.
-private struct YearCardArt: View {
-    let palette: [Color]
+private let cardSize = CGSize(width: 228, height: 340)
+
+/// The front card: what the shareable year card looks like, from the user's own data.
+private struct YearCard: View {
+    let data: PlusCardData
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 26).fill(palette[4 % palette.count].opacity(0.55))
-                .rotationEffect(.degrees(7)).offset(x: 18, y: 6)
-            RoundedRectangle(cornerRadius: 26).fill(palette[6 % palette.count].opacity(0.6))
-                .rotationEffect(.degrees(-5)).offset(x: -14, y: 4)
-            VStack(alignment: .leading, spacing: 14) {
-                Text(String(Calendar.current.component(.year, from: .now)))
-                    .font(.system(size: 42, weight: .black).monospacedDigit())
-                    .foregroundStyle(.white)
-                HStack(spacing: 6) {
-                    ForEach(0..<3, id: \.self) { i in
-                        RoundedRectangle(cornerRadius: 8)
-                            .fill(palette[(i * 2) % palette.count].opacity(0.45))
-                            .aspectRatio(1, contentMode: .fit)
-                    }
-                }
-                VStack(alignment: .leading, spacing: 6) {
-                    Capsule().fill(.white.opacity(0.25)).frame(width: 90, height: 8)
-                    Capsule().fill(.white.opacity(0.7)).frame(width: 140, height: 12)
-                }
-                Spacer(minLength: 0)
-                HStack(spacing: 2) {
-                    ForEach(Array(palette.prefix(4).enumerated()), id: \.offset) { i, c in
-                        c.frame(maxWidth: .infinity)
-                            .layoutPriority(Double(4 - i))
-                    }
-                }
-                .frame(height: 10)
-                .clipShape(Capsule())
+        VStack(alignment: .leading, spacing: 0) {
+            Text("MY YEAR IN MUSIC", bundle: appStringsBundle)
+                .font(.system(size: 12, weight: .heavy))
+                .tracking(0.4)
+                .foregroundStyle(.white.opacity(0.6))
+            Text(String(Calendar.current.component(.year, from: .now)))
+                .font(.system(size: 34, weight: .heavy).monospacedDigit())
+                .tracking(-1)
+
+            VStack(spacing: 6) {
+                HStack(spacing: 6) { cover(0); cover(1) }
+                HStack(spacing: 6) { cover(2); cover(3) }
             }
-            .padding(20)
-            .background(Color(hex: "#16161F"), in: RoundedRectangle(cornerRadius: 26))
-            .overlay(RoundedRectangle(cornerRadius: 26).stroke(.white.opacity(0.14), lineWidth: 1))
-            .shadow(color: .black.opacity(0.5), radius: 30, y: 15)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 10)
+
+            HStack(alignment: .firstTextBaseline, spacing: 16) {
+                stat("\(data.summary.entries.count)", String(localized: "logs", bundle: appStringsBundle))
+                stat(data.summary.entries.isEmpty ? "–" : String(format: "%.1f", data.summary.averageRating),
+                     String(localized: "avg", bundle: appStringsBundle))
+                VStack(alignment: .leading, spacing: 2) {
+                    Circle().fill(Color(hex: data.vibeShares.first?.hex ?? "#FF9500"))
+                        .frame(width: 20, height: 20)
+                        .padding(.bottom, 1)
+                    Text("top colour", bundle: appStringsBundle).font(.system(size: 10.5)).foregroundStyle(.white.opacity(0.5))
+                }
+            }
+            .padding(.top, 12)
+
+            GeometryReader { geo in
+                HStack(spacing: 0) {
+                    ForEach(Array(data.vibeShares.enumerated()), id: \.offset) { _, v in
+                        Color(hex: v.hex).frame(width: geo.size.width * v.share)
+                    }
+                }
+            }
+            .frame(height: 8)
+            .clipShape(Capsule())
+            .padding(.top, 12)
         }
-        .frame(width: 220, height: 320)
-        .accessibilityHidden(true)
+        .padding(18)
+        .frame(width: cardSize.width, height: cardSize.height, alignment: .topLeading)
+        .background(
+            LinearGradient(colors: [Color(hex: "#2A1B12"), Color(hex: "#140F1D"), Color(hex: "#0F0D16")],
+                           startPoint: .topLeading, endPoint: .bottomTrailing),
+            in: RoundedRectangle(cornerRadius: 26)
+        )
+        .overlay(RoundedRectangle(cornerRadius: 26).stroke(.white.opacity(0.14), lineWidth: 1))
+        .shadow(color: .black.opacity(0.55), radius: 30, y: 24)
+        .shadow(color: Color(hex: "#FF9500").opacity(0.18), radius: 40)
+    }
+
+    @ViewBuilder private func cover(_ i: Int) -> some View {
+        let fallback = Color(hex: data.vibeShares[i % data.vibeShares.count].hex).opacity(0.5)
+        Group {
+            if i < data.covers.count {
+                AsyncImage(url: data.covers[i]) { phase in
+                    if let image = phase.image { image.resizable().scaledToFill() } else { fallback }
+                }
+            } else {
+                fallback
+            }
+        }
+        .frame(width: 80, height: 80)
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func stat(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(value).font(.system(size: 20, weight: .heavy).monospacedDigit())
+            Text(label).font(.system(size: 10.5)).foregroundStyle(.white.opacity(0.5))
+        }
     }
 }
 
-/// Twelve months, each a column of the colours picked that month.
-private struct MonthlySpectrumArt: View {
-    let palette: [Color]
+/// Back-left card: logs per month, coloured with the user's vibes.
+private struct MonthlyCard: View {
+    let counts: [Int]
+    let colors: [Color]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .bottom, spacing: 5) {
-                ForEach(0..<12, id: \.self) { m in
-                    VStack(spacing: 2) {
-                        ForEach(palette.indices, id: \.self) { b in
-                            palette[b]
-                                .frame(height: max(1, 210 * height(m) * weight(b, m) / total(m) - 2))
-                        }
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: 5))
-                    .frame(maxWidth: .infinity)
+        let peak = max(counts.max() ?? 0, 1)
+        VStack(alignment: .leading) {
+            Spacer()
+            HStack(alignment: .bottom, spacing: 4) {
+                ForEach(counts.indices, id: \.self) { i in
+                    let c = colors.isEmpty ? Color.white : colors[i % colors.count]
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(LinearGradient(colors: [c, colors.isEmpty ? c : colors[(i + 1) % colors.count]],
+                                             startPoint: .top, endPoint: .bottom))
+                        .frame(height: max(8, 120 * CGFloat(counts[i]) / CGFloat(peak)))
                 }
             }
-            .frame(height: 210, alignment: .bottom)
-            HStack {
-                ForEach(["Jan", "Apr", "Jul", "Oct", "Dec"], id: \.self) { Text($0).frame(maxWidth: .infinity, alignment: .leading) }
+            .frame(height: 124, alignment: .bottom)
+        }
+        .padding(18)
+        .frame(width: cardSize.width, height: cardSize.height)
+        .background(Color(hex: "#17141F"), in: RoundedRectangle(cornerRadius: 26))
+        .overlay(RoundedRectangle(cornerRadius: 26).stroke(.white.opacity(0.08), lineWidth: 1))
+    }
+}
+
+/// Back-right card: how the user's ratings spread from ½ to 5.
+private struct RatingsCard: View {
+    let ratings: [Double]
+
+    var body: some View {
+        let buckets = (1...10).map { b in ratings.filter { Int($0.rounded()) == b }.count }
+        let peak = max(buckets.max() ?? 0, 1)
+        VStack(alignment: .trailing) {
+            Spacer()
+            HStack(alignment: .bottom, spacing: 4) {
+                ForEach(buckets.indices, id: \.self) { i in
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(i == buckets.firstIndex(of: peak) ? Color(hex: "#FF9500") : .white.opacity(0.22))
+                        .frame(height: max(6, 110 * CGFloat(buckets[i]) / CGFloat(peak)))
+                }
             }
-            .font(.caption2)
+            .frame(height: 114, alignment: .bottom)
+            HStack {
+                Text("½").font(.caption2)
+                Spacer()
+                Text("5★").font(.caption2)
+            }
             .foregroundStyle(.white.opacity(0.45))
         }
         .padding(18)
-        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 24))
-        .padding(.horizontal, 28)
-        .accessibilityHidden(true)
-    }
-
-    private func weight(_ b: Int, _ m: Int) -> Double {
-        max(0.2, 1.2 + sin(Double(m) * 0.7 + Double(b) * 1.3) + 0.4 * cos(Double(m) * 1.3 - Double(b)))
-    }
-    private func total(_ m: Int) -> Double { palette.indices.reduce(0) { $0 + weight($1, m) } }
-    private func height(_ m: Int) -> Double { 0.55 + 0.42 * abs(sin(Double(m) * 0.9 + 1)) }
-}
-
-/// Bars for top artists and four tiles: an illustration, not real numbers.
-private struct StatsArt: View {
-    var body: some View {
-        VStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 12) {
-                ForEach([1.0, 0.72, 0.5, 0.38], id: \.self) { w in
-                    HStack(spacing: 10) {
-                        Circle().fill(.white.opacity(0.15)).frame(width: 26, height: 26)
-                        GeometryReader { g in
-                            Capsule().fill(Color.spectrumAccent).frame(width: g.size.width * w, height: 10)
-                                .frame(maxHeight: .infinity)
-                        }
-                        .frame(height: 26)
-                    }
-                }
-            }
-            .padding(16)
-            .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 20))
-            HStack(spacing: 10) {
-                tile("guitars", "Genres")
-                tile("calendar", "Decades")
-                tile("chart.line.uptrend.xyaxis", "Ratings")
-            }
-        }
-        .padding(.horizontal, 28)
-        .accessibilityHidden(true)
-    }
-
-    private func tile(_ symbol: String, _ label: LocalizedStringKey) -> some View {
-        VStack(spacing: 8) {
-            Image(systemName: symbol).font(.system(size: 20, weight: .semibold))
-            Text(label, bundle: appStringsBundle).font(.caption.weight(.semibold))
-        }
-        .foregroundStyle(.white.opacity(0.85))
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 16)
-        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 18))
-    }
-}
-
-/// A search field, filter chips and three results.
-private struct SearchArt: View {
-    let palette: [Color]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                Capsule().fill(.white.opacity(0.35)).frame(width: 70, height: 8)
-                Spacer()
-            }
-            .foregroundStyle(.white.opacity(0.6))
-            .padding(.horizontal, 14)
-            .frame(height: 44)
-            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
-            HStack(spacing: 6) {
-                chip { Text("4★+").font(.caption.weight(.semibold)) }
-                    .foregroundStyle(.black)
-                    .background(.white, in: Capsule())
-                chip { HStack(spacing: 4) { ForEach(0..<2, id: \.self) { Circle().fill(palette[($0 * 3 + 4) % palette.count]).frame(width: 10, height: 10) } } }
-                    .background(.white.opacity(0.08), in: Capsule())
-                chip { Text(String(Calendar.current.component(.year, from: .now) - 1)).font(.caption.weight(.semibold)) }
-                    .foregroundStyle(.white)
-                    .background(.white.opacity(0.08), in: Capsule())
-            }
-            ForEach(0..<3, id: \.self) { i in
-                HStack(spacing: 12) {
-                    RoundedRectangle(cornerRadius: 8).fill(palette[(i * 2 + 1) % palette.count].opacity(0.45))
-                        .frame(width: 46, height: 46)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Capsule().fill(.white.opacity(0.7)).frame(width: 120, height: 9)
-                        Capsule().fill(.white.opacity(0.3)).frame(width: 80, height: 7)
-                    }
-                    Spacer()
-                    Image(systemName: "star.fill").font(.caption).foregroundStyle(Color(hex: "#FFCC00"))
-                }
-                .padding(10)
-                .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 16))
-            }
-        }
-        .padding(.horizontal, 28)
-        .accessibilityHidden(true)
-    }
-
-    private func chip<C: View>(@ViewBuilder _ content: () -> C) -> some View {
-        content().padding(.horizontal, 12).frame(height: 30)
-    }
-}
-
-/// A profile with a spectrum ring, the Plus badge, colour swatches and icon choices.
-private struct AppearanceArt: View {
-    let palette: [Color]
-
-    var body: some View {
-        VStack(spacing: 16) {
-            ZStack(alignment: .bottom) {
-                RoundedRectangle(cornerRadius: 20)
-                    .fill(LinearGradient(colors: [palette[5 % palette.count].opacity(0.5), palette[6 % palette.count].opacity(0.35)],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .frame(height: 110)
-                Circle()
-                    .fill(AngularGradient(colors: palette + [palette[0]], center: .center))
-                    .frame(width: 88, height: 88)
-                    .overlay(Circle().fill(Color(hex: "#2A2230")).padding(5))
-                    .overlay(Circle().stroke(Color(hex: "#0B0B12"), lineWidth: 3).padding(4))
-                    .offset(y: 44)
-            }
-            .padding(.bottom, 44)
-            HStack(spacing: 6) {
-                Capsule().fill(.white.opacity(0.8)).frame(width: 80, height: 12)
-                Text("PLUS").font(.caption2.weight(.heavy)).foregroundStyle(.black)
-                    .padding(.horizontal, 7).padding(.vertical, 2)
-                    .background(Color.spectrumAccent, in: Capsule())
-            }
-            HStack(spacing: 10) {
-                ForEach(Array(palette.prefix(5).enumerated()), id: \.offset) { i, c in
-                    Circle().fill(c).frame(width: 26, height: 26)
-                        .overlay(Circle().stroke(.white, lineWidth: i == 0 ? 2 : 0).padding(-4))
-                }
-            }
-            HStack(spacing: 12) {
-                RoundedRectangle(cornerRadius: 12).fill(.black)
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(.white.opacity(0.25)))
-                RoundedRectangle(cornerRadius: 12).fill(Color(hex: "#F2EDE4"))
-                RoundedRectangle(cornerRadius: 12).fill(LinearGradient(colors: [palette[0], palette[palette.count - 1]],
-                                                                       startPoint: .topLeading, endPoint: .bottomTrailing))
-            }
-            .frame(width: 180, height: 50)
-        }
-        .padding(.horizontal, 36)
-        .accessibilityHidden(true)
+        .frame(width: cardSize.width, height: cardSize.height)
+        .background(Color(hex: "#17141F"), in: RoundedRectangle(cornerRadius: 26))
+        .overlay(RoundedRectangle(cornerRadius: 26).stroke(.white.opacity(0.08), lineWidth: 1))
     }
 }
 

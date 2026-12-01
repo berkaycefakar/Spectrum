@@ -231,7 +231,10 @@ struct ProfileView: View {
                 await loadProfileData()
             }
             .sheet(isPresented: $showPaywall) {
-                PaywallView(vibeHexes: vibeStats.map(\.color))
+                PaywallView(card: PlusCardData(
+                    covers: favoriteAlbums.compactMap(\.artworkUrl600),
+                    summary: summary
+                ))
             }
             .sheet(isPresented: $showStats) {
                 ListeningStatsView(

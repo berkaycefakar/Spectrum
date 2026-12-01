@@ -5600,6 +5600,186 @@
           }
         }
       }
+    },
+    "Your year, on one card.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yılın, tek bir kartta."
+          }
+        }
+      }
+    },
+    "Plus monthly colours, deep stats and search across every log.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Üstüne aylık renkler, derin istatistikler ve tüm loglarında arama."
+          }
+        }
+      }
+    },
+    "Year in review": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yıl özeti"
+          }
+        }
+      }
+    },
+    "Monthly spectrum": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aylık spektrum"
+          }
+        }
+      }
+    },
+    "Top artists": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En çok dinlenenler"
+          }
+        }
+      }
+    },
+    "Log search": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log arama"
+          }
+        }
+      }
+    },
+    "Profile colour": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profil rengi"
+          }
+        }
+      }
+    },
+    "App icons": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uygulama ikonları"
+          }
+        }
+      }
+    },
+    "Animated cover": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hareketli kapak"
+          }
+        }
+      }
+    },
+    "Try 7 days free": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7 gün ücretsiz dene"
+          }
+        }
+      }
+    },
+    "%@/year": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yıllık %@"
+          }
+        }
+      }
+    },
+    "%@/month": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "aylık %@"
+          }
+        }
+      }
+    },
+    "then %@ · cancel anytime": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sonra %@ · istediğin zaman iptal"
+          }
+        }
+      }
+    },
+    "%@ · cancel anytime": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · istediğin zaman iptal"
+          }
+        }
+      }
+    },
+    "MY YEAR IN MUSIC": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MÜZİKTE YILIM"
+          }
+        }
+      }
+    },
+    "avg": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ort."
+          }
+        }
+      }
+    },
+    "top colour": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "en çok renk"
+          }
+        }
+      }
+    },
+    "A preview of your year in music card": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Müzikte yılın kartının önizlemesi"
+          }
+        }
+      }
     }
   },
   "version": "1.1"
