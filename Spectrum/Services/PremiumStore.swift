@@ -18,7 +18,7 @@ final class PremiumStore: ObservableObject {
     /// - App Store: off.
     /// App Review also runs with a sandbox receipt, so `showInTestFlight` must be false in the
     /// build sent for review until the products and paid features are ready (docs/PREMIUM_PLAN.md).
-    static let showInTestFlight = true
+    static let showInTestFlight = false
 
     static var isOfferEnabled: Bool {
         #if DEBUG
