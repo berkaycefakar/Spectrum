@@ -29,10 +29,12 @@ struct PlusCardData {
 
     @MainActor
     static func load() async -> PlusCardData {
+        #if DEBUG
         if DemoMode.isOn {
             let covers = (DemoData.me.favoriteAlbumIds ?? []).compactMap { DemoData.albumsById[$0]?.artworkUrl600 }
             return PlusCardData(covers: covers, summary: DemoData.summary)
         }
+        #endif
         guard let user = try? await SupabaseManager.shared.getCurrentUser() else { return PlusCardData() }
         async let summary = SupabaseManager.shared.fetchUserLogSummary(userId: user.id)
         let ids = (try? await SupabaseManager.shared.getProfile(userId: user.id))?.favoriteAlbumIds ?? []
