@@ -7,6 +7,17 @@
 
 ---
 
+## 🟢 DURUM — 1 Aralık 2026: 1.0 İNCELEMEDE (WAITING_FOR_REVIEW)
+
+- 1.0 (build 24) 1 Aralık 10:24 UTC'de incelemeye gönderildi, onaylanınca otomatik yayınlanır.
+- Build 24'te `PremiumStore.showInTestFlight = false`: incelemede Spectrum+ görünmez.
+  1.1'de ürünler App Store Connect'te açılınca tekrar `true`/kaldırılacak.
+- App Store görselleri yenilendi (eski düzen, yeni ekranlar, kesintisiz gökkuşağı).
+  Kaynak: `~/Desktop/spectrumlogs/appstore-v4/_olustur.py` + `kaynak/`.
+- İnceleme notuna bildirimler maddesi eklendi.
+- Spectrum+ ekranı yeniden tasarlandı (yıl kartı, tek ekran). TestFlight build 23'te görünür.
+- Export: `ExportOptions.plist` manual imza, profil "Spectrum App Store Push" (cloud signing izni yok).
+
 ## 🟢 DURUM — 28 Kasım 2026 (push bildirimleri canlı, build 22)
 
 **Push bildirimleri çalışıyor** (uçtan uca denendi, telefona ulaştı).
