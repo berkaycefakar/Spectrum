@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UserNotifications
 
 struct ContentView: View {
     @StateObject private var sessionStore = SessionStore.shared
@@ -68,6 +69,12 @@ struct ContentView: View {
         .preferredColorScheme(.dark)
         .task {
             launchTrace("first frame (ContentView task)")
+            #if DEBUG
+            // UI tests: lets a demo-mode run receive `simctl push` banners.
+            if ProcessInfo.processInfo.arguments.contains("-askPush") {
+                _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+            }
+            #endif
             await sessionStore.checkSession()
         }
         .fullScreenCover(isPresented: musicAccessBinding) {

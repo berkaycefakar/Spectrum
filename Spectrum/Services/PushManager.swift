@@ -35,20 +35,29 @@ final class PushManager: NSObject, UNUserNotificationCenterDelegate {
     }
 
     /// A tapped notification: open the screen it is about.
+    ///
+    /// The completion-handler form on purpose. The `async` overload let Swift call UIKit's
+    /// completion handler from a background thread, which trips an assertion in
+    /// `UIApplication` and kills the app — so tapping any notification crashed Spectrum.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
-        didReceive response: UNNotificationResponse
-    ) async {
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
         let route = response.notification.request.content.userInfo["route"] as? String
-        await MainActor.run { PushRouter.shared.open(route) }
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated { PushRouter.shared.open(route) }
+            completionHandler()
+        }
     }
 
     /// Show banners while the app is open too.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
-        willPresent notification: UNNotification
-    ) async -> UNNotificationPresentationOptions {
-        [.banner, .sound, .list]
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        DispatchQueue.main.async { completionHandler([.banner, .sound, .list]) }
     }
 }
 
