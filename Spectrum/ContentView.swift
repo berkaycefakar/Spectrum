@@ -1,4 +1,5 @@
 import SwiftUI
+import StoreKit
 import UIKit
 import UserNotifications
 
@@ -9,6 +10,8 @@ struct ContentView: View {
     @State private var showAuthView = false
     @ObservedObject private var audioManager = AudioManager.shared
     @ObservedObject private var pushRouter = PushRouter.shared
+    @ObservedObject private var reviewPrompter = ReviewPrompter.shared
+    @Environment(\.requestReview) private var requestReview
     /// Set when the mini-player is tapped; presents that track's page over whatever tab the
     /// user is on.
     @State private var nowPlayingTrack: Track?
@@ -71,6 +74,10 @@ struct ContentView: View {
             launchTrace("first frame (ContentView task)")
             #if DEBUG
             // UI tests: lets a demo-mode run receive `simctl push` banners.
+            if ProcessInfo.processInfo.arguments.contains("-askReview") {
+                try? await Task.sleep(for: .seconds(4))
+                ReviewPrompter.shared.debugAsk()
+            }
             if ProcessInfo.processInfo.arguments.contains("-askPush") {
                 _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
             }
@@ -169,6 +176,12 @@ struct ContentView: View {
         // A tapped notification: Activity is where social news lives, and its stack opens it.
         .onReceive(pushRouter.$pending) { route in
             if route != nil { selectedTab = 2 }
+        }
+        // After a log is saved: wait for its sheet to finish closing, then ask.
+        .onChange(of: reviewPrompter.askToken) { _, _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                requestReview()
+            }
         }
         // Presented rather than pushed: the mini-player is above every tab's navigation
         // stack, so there is no one stack to push onto.

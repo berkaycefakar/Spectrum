@@ -607,6 +607,7 @@ struct AlbumDetailView: View {
                     text: reviewText,
                     vibeColor: selectedVibeHex
                 )
+                await MainActor.run { ReviewPrompter.shared.noteLogSaved() }
                 await loadUserAlbumReview()
                 await loadCommunityReviews()
                 await MainActor.run {

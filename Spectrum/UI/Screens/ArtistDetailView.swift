@@ -693,7 +693,10 @@ struct ArtistDetailView: View {
                 text: "",
                 vibeColor: accentColor.hexString
             )
-            await MainActor.run { persistedRating = rating }
+            await MainActor.run {
+                persistedRating = rating
+                ReviewPrompter.shared.noteLogSaved()
+            }
             await loadUserArtistReview()
             await loadCommunityReviews()
         } catch {

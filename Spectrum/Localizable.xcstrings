@@ -5930,6 +5930,16 @@
           }
         }
       }
+    },
+    "Rate Spectrum": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spectrum'u Puanla"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

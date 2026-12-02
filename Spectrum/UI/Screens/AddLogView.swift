@@ -338,6 +338,7 @@ struct AddLogView: View {
                     isSaving = false
                     isPresented = false
                     onSaved?()
+                    ReviewPrompter.shared.noteLogSaved()
                 }
             } catch {
                 await MainActor.run {

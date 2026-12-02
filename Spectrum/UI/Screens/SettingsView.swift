@@ -13,6 +13,7 @@ struct SettingsView: View {
     @State private var showChangePassword = false
     @State private var showBlockedUsers = false
     @State private var showNotifications = false
+    @Environment(\.openURL) private var openURL
     @State private var showPaywall = false
     @ObservedObject private var premium = PremiumStore.shared
     @State private var showDeleteConfirmation = false
@@ -61,6 +62,13 @@ struct SettingsView: View {
                         }
                         rowDivider
                         languageRow
+                        rowDivider
+                        navRow(icon: "star.fill", tint: "#FF9500",
+                               title: String(localized: "Rate Spectrum", bundle: appStringsBundle)) {
+                            if let url = URL(string: "https://apps.apple.com/app/id6796357411?action=write-review") {
+                                openURL(url)
+                            }
+                        }
                     }
 
                     section(String(localized: "Account", bundle: appStringsBundle)) {
