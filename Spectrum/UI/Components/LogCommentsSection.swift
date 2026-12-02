@@ -11,6 +11,9 @@ struct LogCommentsSection: View {
     /// The log's author: they may delete any comment under it.
     let logOwnerId: UUID
     var accent: Color = .spectrumAccent
+    /// The enclosing scroll view, so a notification about a comment can bring it into view.
+    var scrollProxy: ScrollViewProxy? = nil
+    @State private var highlighted: UUID?
 
     @State private var comments: [ReviewComment] = []
     @State private var profiles: [UUID: Profile] = [:]
@@ -40,6 +43,13 @@ struct LogCommentsSection: View {
 
             ForEach(comments) { comment in
                 row(comment)
+                    .padding(8)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12)
+                            .fill(accent.opacity(highlighted == comment.id ? 0.28 : 0))
+                    )
+                    .padding(-8)
+                    .id(comment.id)
             }
 
             if loaded && comments.isEmpty {
@@ -233,6 +243,23 @@ struct LogCommentsSection: View {
         let (_, states) = await (profilesLoad, likesLoad)
         likes = states
         loaded = true
+        focusIfAsked()
+    }
+
+    /// Opened from a notification about one of these comments: scroll to it and flash it.
+    private func focusIfAsked() {
+        guard let target = PushRouter.shared.focusComment,
+              comments.contains(where: { $0.id == target }) else { return }
+        PushRouter.shared.focusComment = nil
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            withAnimation(.easeInOut(duration: 0.4)) {
+                scrollProxy?.scrollTo(target, anchor: .center)
+                highlighted = target
+            }
+            try? await Task.sleep(for: .seconds(2.5))
+            withAnimation(.easeOut(duration: 0.8)) { highlighted = nil }
+        }
     }
 
     private func loadProfiles(for rows: [ReviewComment]) async {

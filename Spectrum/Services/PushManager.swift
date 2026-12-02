@@ -44,9 +44,14 @@ final class PushManager: NSObject, UNUserNotificationCenterDelegate {
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
-        let route = response.notification.request.content.userInfo["route"] as? String
+        let info = response.notification.request.content.userInfo
+        let route = info["route"] as? String
+        let comment = (info["comment"] as? String).flatMap(UUID.init(uuidString:))
         DispatchQueue.main.async {
-            MainActor.assumeIsolated { PushRouter.shared.open(route) }
+            MainActor.assumeIsolated {
+                PushRouter.shared.focusComment = comment
+                PushRouter.shared.open(route)
+            }
             completionHandler()
         }
     }
@@ -68,6 +73,9 @@ final class PushManager: NSObject, UNUserNotificationCenterDelegate {
 final class PushRouter: ObservableObject {
     static let shared = PushRouter()
     @Published var pending: AppRoute?
+    /// A comment the tapped notification was about; the log screen scrolls to it and
+    /// highlights it, then clears this.
+    var focusComment: UUID?
 
     /// Routes come from the `push` Edge Function: `user:<uuid>`, `log:<reviewId>:<trackId>`,
     /// `album:<collectionId>`, `artist:<name>`, `shares`.

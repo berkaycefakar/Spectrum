@@ -56,6 +56,7 @@ struct LogDetailView: View {
                 .blur(radius: 120)
                 .offset(y: -200)
             
+            ScrollViewReader { scrollProxy in
             ScrollView {
                 VStack(spacing: 30) {
                     // Artwork — tapping it (or the title) opens the song.
@@ -190,12 +191,14 @@ struct LogDetailView: View {
                         contentType: .songReview,
                         contentId: review.id,
                         logOwnerId: review.userId,
-                        accent: vibeColor
+                        accent: vibeColor,
+                        scrollProxy: scrollProxy
                     )
                     .padding(.horizontal, 24)
 
                     Spacer(minLength: 50)
                 }
+            }
             }
         }
         .navigationBarTitleDisplayMode(.inline)

@@ -29,6 +29,7 @@ type Note = {
   actor: string;
   dedupe?: string; // skip if this key was sent in the last day
   route: string;
+  comment?: string; // comment id to scroll to and highlight on the log screen
   text: (lang: Lang, name: string) => Msg;
 };
 
@@ -71,6 +72,7 @@ async function build(table: string, r: any): Promise<Note[]> {
           kind: "comment_likes", to: [c.user_id], actor: r.user_id,
           dedupe: `clike:${r.user_id}:${r.content_id}`,
           route: log?.route ?? `user:${r.user_id}`,
+          comment: r.content_id,
           text: (l, n) => l === "tr"
             ? { title: `${n} yorumunu beğendi`, body: quote(c.body) }
             : { title: `${n} liked your comment`, body: quote(c.body) },
@@ -92,7 +94,7 @@ async function build(table: string, r: any): Promise<Note[]> {
       const log = await logInfo(r.content_type, r.content_id);
       if (!log) return [];
       const notes: Note[] = [{
-        kind: "comments", to: [log.owner], actor: r.user_id, route: log.route,
+        kind: "comments", to: [log.owner], actor: r.user_id, route: log.route, comment: r.id,
         text: (l, n) => l === "tr"
           ? { title: `${n}, ${log.name} loguna yorum yaptı`, body: quote(r.body) }
           : { title: `${n} commented on your ${log.name} log`, body: quote(r.body) },
@@ -104,7 +106,7 @@ async function build(table: string, r: any): Promise<Note[]> {
         .filter((u) => u !== r.user_id && u !== log.owner);
       if (thread.length) {
         notes.push({
-          kind: "replies", to: thread, actor: r.user_id, route: log.route,
+          kind: "replies", to: thread, actor: r.user_id, route: log.route, comment: r.id,
           text: (l, n) => l === "tr"
             ? { title: `Yorum yaptığın ${log.name} loguna yeni yorum`, body: `${n}: ${quote(r.body)}` }
             : { title: `${n} also commented`, body: `${log.name}: ${quote(r.body)}` },
@@ -226,6 +228,7 @@ async function deliver(n: Note): Promise<number> {
       aps: { alert: msg, sound: "default", "thread-id": n.kind, "mutable-content": 1 },
       route: n.route,
       kind: n.kind,
+      ...(n.comment ? { comment: n.comment } : {}),
     });
     if (status === 200) sent++;
     if (status === 410 || status === -1) await db.from("device_tokens").delete().eq("token", t.token);
