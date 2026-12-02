@@ -303,9 +303,30 @@ struct TrackDetailView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Add to List")
 
+            // Send to a friend — its own button. It used to be the first item inside the
+            // Share menu, one tap deeper than the thing people actually come here to do.
+            Button {
+                showSend = true
+            } label: {
+                ZStack {
+                    Circle()
+                        .fill(.ultraThinMaterial)
+                        .overlay(
+                            Circle()
+                                .stroke(.white.opacity(0.15), lineWidth: 1)
+                        )
+                    Image(systemName: "paperplane")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.8))
+                }
+                .frame(width: 48, height: 48)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Send to a friend", bundle: appStringsBundle))
+
             // Share opens a menu: listen on Apple Music, Spotify or YouTube Music, or send
             // a song.link URL so the person receiving it can choose their own service.
-            ListenOnMenu(track: track, onSendToFriend: { showSend = true }) {
+            ListenOnMenu(track: track) {
                 ZStack {
                     Circle()
                         .fill(.ultraThinMaterial)
