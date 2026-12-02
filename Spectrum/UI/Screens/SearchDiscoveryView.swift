@@ -913,6 +913,10 @@ struct UserProfileView: View {
     @State private var averageRating: Double = 0
     @State private var followersCount = 0
     @State private var followingCount = 0
+    @State private var followersList: [Profile] = []
+    @State private var followingList: [Profile] = []
+    @State private var showFollowers = false
+    @State private var showFollowing = false
     @State private var showEditProfile = false
     @State private var showReportProfile = false
     @State private var showBlockConfirm = false
@@ -958,7 +962,9 @@ struct UserProfileView: View {
                             isFollowing: isFollowing,
                             isFollowLoading: isFollowLoading,
                             onEditTapped: { showEditProfile = true },
-                            onFollowTapped: { Task { await toggleFollow() } }
+                            onFollowTapped: { Task { await toggleFollow() } },
+                            onFollowersTapped: { showFollowers = true },
+                            onFollowingTapped: { showFollowing = true }
                         )
                         
                         // RLS returns only public lists here; on your own profile it also
@@ -1127,6 +1133,12 @@ DiaryEntryRow(userId: userId, isOwner: isCurrentUser, count: totals.songs + tota
                 }
             }
         }
+        .sheet(isPresented: $showFollowers) {
+            FollowersFollowingListView(title: String(localized: "Followers", bundle: appStringsBundle), profiles: followersList)
+        }
+        .sheet(isPresented: $showFollowing) {
+            FollowersFollowingListView(title: String(localized: "Following", bundle: appStringsBundle), profiles: followingList)
+        }
         .sheet(isPresented: $showReportProfile) {
             ReportContentView(
                 contentType: .profile,
@@ -1212,6 +1224,8 @@ DiaryEntryRow(userId: userId, isOwner: isCurrentUser, count: totals.songs + tota
                 self.averageRating = summary.averageRating
                 self.followersCount = followers.count
                 self.followingCount = followingList.count
+                self.followersList = followers
+                self.followingList = followingList
                 self.userReviews = reviews
                 self.userAlbumReviews = albumReviews
                 self.userArtistReviews = artistReviews
@@ -1311,12 +1325,14 @@ DiaryEntryRow(userId: userId, isOwner: isCurrentUser, count: totals.songs + tota
                     isFollowing = false
                     followersCount = max(0, followersCount - 1)
                 }
+                followersList = (try? await SupabaseManager.shared.getFollowers(userId: userId)) ?? followersList
             } else {
                 try await SupabaseManager.shared.followUser(userId: userId)
                 await MainActor.run {
                     isFollowing = true
                     followersCount += 1
                 }
+                followersList = (try? await SupabaseManager.shared.getFollowers(userId: userId)) ?? followersList
             }
         } catch {
             debugLog("Follow error: \(error)")
@@ -1344,6 +1360,8 @@ struct UserProfileHeader: View {
     let isFollowLoading: Bool
     let onEditTapped: () -> Void
     let onFollowTapped: () -> Void
+    var onFollowersTapped: (() -> Void)? = nil
+    var onFollowingTapped: (() -> Void)? = nil
     
     var body: some View {
         VStack(spacing: 20) {
@@ -1396,8 +1414,18 @@ struct UserProfileHeader: View {
             HStack(spacing: 32) {
                 UserProfileStatItem(value: "\(totalLogs)", label: String(localized: "Logs", bundle: appStringsBundle))
                 UserProfileStatItem(value: String(format: "%.1f", averageRating), label: String(localized: "Avg", bundle: appStringsBundle))
-                UserProfileStatItem(value: "\(followersCount)", label: String(localized: "Followers", bundle: appStringsBundle))
-                UserProfileStatItem(value: "\(followingCount)", label: String(localized: "Following", bundle: appStringsBundle))
+                // Tappable, like on your own profile: other people's follow lists were
+                // counted here but there was no way to open them.
+                Button { onFollowersTapped?() } label: {
+                    UserProfileStatItem(value: "\(followersCount)", label: String(localized: "Followers", bundle: appStringsBundle))
+                }
+                .buttonStyle(.plain)
+                .disabled(onFollowersTapped == nil)
+                Button { onFollowingTapped?() } label: {
+                    UserProfileStatItem(value: "\(followingCount)", label: String(localized: "Following", bundle: appStringsBundle))
+                }
+                .buttonStyle(.plain)
+                .disabled(onFollowingTapped == nil)
             }
             .padding(.top, 8)
             
