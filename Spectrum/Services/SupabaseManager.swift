@@ -802,6 +802,22 @@ final class SupabaseManager {
         }
     }
 
+    /// Deletes one of the current user's logs by row id. `table` is `reviews`,
+    /// `album_reviews` or `artist_reviews`; RLS only lets anyone delete their own rows, and the
+    /// user filter makes that explicit here too.
+    func deleteLog(table: String, id: UUID) async throws {
+        guard ["reviews", "album_reviews", "artist_reviews"].contains(table) else { return }
+        guard let user = try await getCurrentUser() else {
+            throw NSError(domain: "Spectrum", code: 401, userInfo: [NSLocalizedDescriptionKey: String(localized: "User not logged in", bundle: appStringsBundle)])
+        }
+        try await client
+            .from(table)
+            .delete()
+            .eq("id", value: id)
+            .eq("user_id", value: user.id)
+            .execute()
+    }
+
     /// Deletes the current user's log for a track.
     func deleteReview(trackId: Int64) async throws {
         guard let user = try await getCurrentUser() else {

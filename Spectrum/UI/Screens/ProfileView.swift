@@ -39,6 +39,11 @@ struct ProfileView: View {
     @StateObject private var reselection = TabReselectionState.shared
     /// Value-based navigation so tapping Profile while already on it returns to the top.
     @State private var path = NavigationPath()
+    /// Track and album ids the catalog no longer returns (pulled from Apple Music, or not in
+    /// this storefront). Their cells stop spinning and can still be deleted.
+    @State private var unavailable: Set<Int64> = []
+    /// The log a long-press asked to delete, waiting on the confirmation dialog.
+    @State private var pendingDelete: PendingDelete?
     
     // Computed Stats — over the user's whole history, not the loaded page.
     var vibeStats: [(color: String, percentage: CGFloat, label: String)] {
@@ -230,6 +235,20 @@ struct ProfileView: View {
             .task {
                 await loadProfileData()
             }
+            .confirmationDialog(
+                Text("Delete this log?", bundle: appStringsBundle),
+                isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+                titleVisibility: .visible,
+                presenting: pendingDelete
+            ) { target in
+                Button(String(localized: "Delete Log", bundle: appStringsBundle), role: .destructive) { performDelete(target) }
+            } message: { target in
+                if let name = target.name {
+                    Text("Your rating and review of \(name) will be removed. This can't be undone.", bundle: appStringsBundle)
+                } else {
+                    Text("Your rating and review will be removed. This can't be undone.", bundle: appStringsBundle)
+                }
+            }
             .sheet(isPresented: $showPaywall) {
                 PaywallView(card: PlusCardData(
                     covers: favoriteAlbums.compactMap(\.artworkUrl600),
@@ -383,6 +402,7 @@ struct ProfileView: View {
                 let known = Set(self.reviews.map(\.id))
                 self.reviews.append(contentsOf: page.filter { !known.contains($0.id) })
                 for (id, track) in tracksById { self.tracks[id] = track }
+                self.unavailable.formUnion(Set(page.map(\.itunesTrackId)).subtracting(tracksById.keys))
             }
 
         case .albums:
@@ -392,6 +412,7 @@ struct ProfileView: View {
                 let known = Set(self.albumReviews.map(\.id))
                 self.albumReviews.append(contentsOf: page.filter { !known.contains($0.id) })
                 for (id, album) in albumsById { self.albums[id] = album }
+                self.unavailable.formUnion(Set(page.map(\.itunesCollectionId)).subtracting(albumsById.keys))
             }
 
         case .artists:
@@ -416,16 +437,21 @@ struct ProfileView: View {
             } else {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 14) {
                     ForEach(sortedReviews) { review in
-                        if let track = tracks[review.itunesTrackId] {
-                            NavigationLink(value: AppRoute.log(track: track, review: review, isOwner: true)) {
-                                LogCoverCell(artworkUrl: track.artworkUrl600, title: track.title, rating: Double(review.rating) / 2.0, vibeColor: Color(hex: review.vibeColor))
+                        Group {
+                            if let track = tracks[review.itunesTrackId] {
+                                NavigationLink(value: AppRoute.log(track: track, review: review, isOwner: true)) {
+                                    LogCoverCell(artworkUrl: track.artworkUrl600, title: track.title, rating: Double(review.rating) / 2.0, vibeColor: Color(hex: review.vibeColor))
+                                }
+                            } else if unavailable.contains(review.itunesTrackId) {
+                                UnavailableCoverCell(rating: Double(review.rating) / 2.0)
+                            } else {
+                                RoundedRectangle(cornerRadius: 8)
+                                    .fill(.white.opacity(0.05))
+                                    .aspectRatio(1, contentMode: .fit)
+                                    .overlay(ProgressView().tint(.white))
                             }
-                        } else {
-                            RoundedRectangle(cornerRadius: 8)
-                                .fill(.white.opacity(0.05))
-                                .aspectRatio(1, contentMode: .fit)
-                                .overlay(ProgressView().tint(.white))
                         }
+                        .contextMenu { deleteButton(.song(review, title: tracks[review.itunesTrackId]?.title)) }
                     }
                 }
             }
@@ -436,16 +462,21 @@ struct ProfileView: View {
             } else {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 14) {
                     ForEach(sortedAlbumReviews) { review in
-                        if let album = albums[review.itunesCollectionId] {
-                            NavigationLink(value: AppRoute.album(album)) {
-                                LogCoverCell(artworkUrl: album.artworkUrl600, title: album.title, rating: Double(review.rating) / 2.0, vibeColor: Color(hex: review.vibeColor), cornerRadius: 4)
+                        Group {
+                            if let album = albums[review.itunesCollectionId] {
+                                NavigationLink(value: AppRoute.album(album)) {
+                                    LogCoverCell(artworkUrl: album.artworkUrl600, title: album.title, rating: Double(review.rating) / 2.0, vibeColor: Color(hex: review.vibeColor), cornerRadius: 4)
+                                }
+                            } else if unavailable.contains(review.itunesCollectionId) {
+                                UnavailableCoverCell(rating: Double(review.rating) / 2.0)
+                            } else {
+                                RoundedRectangle(cornerRadius: 8)
+                                    .fill(.white.opacity(0.05))
+                                    .aspectRatio(1, contentMode: .fit)
+                                    .overlay(ProgressView().tint(.white))
                             }
-                        } else {
-                            RoundedRectangle(cornerRadius: 8)
-                                .fill(.white.opacity(0.05))
-                                .aspectRatio(1, contentMode: .fit)
-                                .overlay(ProgressView().tint(.white))
                         }
+                        .contextMenu { deleteButton(.album(review, title: albums[review.itunesCollectionId]?.title)) }
                     }
                 }
             }
@@ -457,8 +488,40 @@ struct ProfileView: View {
                 LazyVStack(spacing: 12) {
                     ForEach(sortedArtistReviews) { review in
                         ArtistReviewRow(review: review, brief: artistBriefs[review.artistName])
+                            .contextMenu { deleteButton(.artist(review)) }
                     }
                 }
+            }
+        }
+    }
+
+    // MARK: - Deleting a log from the grid
+
+    private func deleteButton(_ target: PendingDelete) -> some View {
+        Button(role: .destructive) {
+            pendingDelete = target
+        } label: {
+            Label(String(localized: "Delete Log", bundle: appStringsBundle), systemImage: "trash")
+        }
+    }
+
+    private func performDelete(_ target: PendingDelete) {
+        Task {
+            do {
+                try await SupabaseManager.shared.deleteLog(table: target.table, id: target.id)
+                await MainActor.run {
+                    withAnimation {
+                        switch target {
+                        case .song(let r, _): reviews.removeAll { $0.id == r.id }; totals.songs = max(0, totals.songs - 1)
+                        case .album(let r, _): albumReviews.removeAll { $0.id == r.id }; totals.albums = max(0, totals.albums - 1)
+                        case .artist(let r): artistReviews.removeAll { $0.id == r.id }; totals.artists = max(0, totals.artists - 1)
+                        }
+                    }
+                }
+                // Stats, the diary count and the Favorite Four all read from these rows.
+                await loadProfileData()
+            } catch {
+                debugLog("Failed to delete log: \(error)")
             }
         }
     }
@@ -554,6 +617,8 @@ struct ProfileView: View {
                 self.favoriteAlbums = favoriteIds.compactMap { fetchedFavorites[$0] }
                 for (id, track) in fetchedTracks { self.tracks[id] = track }
                 for (id, album) in fetchedAlbums { self.albums[id] = album }
+                self.unavailable.formUnion(Set(trackIds).subtracting(fetchedTracks.keys))
+                self.unavailable.formUnion(Set(albumIds).subtracting(fetchedAlbums.keys))
                 for (name, brief) in fetchedArtists { self.artistBriefs[name] = brief }
             }
             
@@ -754,5 +819,64 @@ struct ArtistReviewRow: View {
             .font(.title3)
             .fontWeight(.bold)
             .foregroundStyle(Color(hex: review.vibeColor))
+    }
+}
+
+
+/// A log picked for deletion from the profile grid.
+enum PendingDelete {
+    case song(Review, title: String?)
+    case album(AlbumReview, title: String?)
+    case artist(ArtistReview)
+
+    var id: UUID {
+        switch self {
+        case .song(let r, _): r.id
+        case .album(let r, _): r.id
+        case .artist(let r): r.id
+        }
+    }
+
+    var table: String {
+        switch self {
+        case .song: "reviews"
+        case .album: "album_reviews"
+        case .artist: "artist_reviews"
+        }
+    }
+
+    var name: String? {
+        switch self {
+        case .song(_, let t), .album(_, let t): t
+        case .artist(let r): r.artistName
+        }
+    }
+}
+
+/// Stands in for a song or album the catalog no longer has, instead of a spinner that never
+/// stops. Long-press still offers Delete.
+struct UnavailableCoverCell: View {
+    var rating: Double? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(.white.opacity(0.06))
+                .aspectRatio(1, contentMode: .fit)
+                .overlay {
+                    VStack(spacing: 6) {
+                        Image(systemName: "music.note.slash")
+                            .font(.system(size: 22, weight: .semibold))
+                        Text("Unavailable", bundle: appStringsBundle)
+                            .font(.caption2.weight(.semibold))
+                    }
+                    .foregroundStyle(.white.opacity(0.35))
+                }
+            if let rating, rating > 0 {
+                StarRow(stars: rating, size: 9)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text("Unavailable", bundle: appStringsBundle))
     }
 }

@@ -5890,6 +5890,46 @@
           }
         }
       }
+    },
+    "Delete this log?": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu log silinsin mi?"
+          }
+        }
+      }
+    },
+    "Your rating and review of %@ will be removed. This can't be undone.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ için verdiğin puan ve yorum silinecek. Bu geri alınamaz."
+          }
+        }
+      }
+    },
+    "Your rating and review will be removed. This can't be undone.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verdiğin puan ve yorum silinecek. Bu geri alınamaz."
+          }
+        }
+      }
+    },
+    "Unavailable": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bulunamadı"
+          }
+        }
+      }
     }
   },
   "version": "1.1"
