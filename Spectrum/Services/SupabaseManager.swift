@@ -95,7 +95,12 @@ final class SupabaseManager {
             return existing
         }
 
-        let base = Self.sanitizedUsername(preferredUsername) ?? "listener"
+        // No usable name: create the row unnamed and let `UsernameSetupView` ask for one.
+        guard let base = Self.sanitizedUsername(preferredUsername) else {
+            let profile = Profile(id: userId, username: nil, avatarUrl: nil, bio: nil)
+            try await client.from("profiles").insert(profile).execute()
+            return profile
+        }
 
         // `profiles.username` is unique, so a taken name has to be nudged rather than retried
         // forever — three attempts is plenty and keeps sign-in from hanging on a bad day.
@@ -136,7 +141,8 @@ final class SupabaseManager {
         )
         try await ensureProfile(
             userId: session.user.id,
-            preferredUsername: fullName ?? session.user.email
+            // Never the email: a username is public.
+            preferredUsername: fullName
         )
     }
 
@@ -153,7 +159,7 @@ final class SupabaseManager {
         )
         try await ensureProfile(
             userId: session.user.id,
-            preferredUsername: session.user.email
+            preferredUsername: nil
         )
     }
 
@@ -404,6 +410,42 @@ final class SupabaseManager {
         try await client
             .from("profiles")
             .update(updateData)
+            .eq("id", value: userId)
+            .execute()
+    }
+
+    /// Usernames: 3–20 characters, lowercase letters, digits, "_" and ".". Returns the
+    /// problem to show, or nil when the name is well formed (taken or not is the server's call).
+    static func usernameProblem(_ name: String) -> String? {
+        if name.count < 3 { return String(localized: "Your username needs at least 3 characters.", bundle: appStringsBundle) }
+        if name.count > 20 { return String(localized: "Keep it to 20 characters or fewer.", bundle: appStringsBundle) }
+        let allowed = Set("abcdefghijklmnopqrstuvwxyz0123456789_.")
+        if !name.allSatisfy({ allowed.contains($0) }) {
+            return String(localized: "Use only letters, numbers, \"_\" and \".\".", bundle: appStringsBundle)
+        }
+        return nil
+    }
+
+    /// Case-insensitive, like the unique index: "Berkay" and "berkay" are the same name.
+    func isUsernameAvailable(_ name: String, excluding userId: UUID) async throws -> Bool {
+        struct Row: Decodable { let id: UUID }
+        let rows: [Row] = try await client
+            .from("profiles")
+            .select("id")
+            .ilike("username", pattern: Self.literalPattern(name))
+            .neq("id", value: userId)
+            .limit(1)
+            .execute()
+            .value
+        return rows.isEmpty
+    }
+
+    func setUsername(userId: UUID, username: String) async throws {
+        try Self.rejectProfanity(username: username, bio: "")
+        struct UsernameUpdate: Encodable { let username: String }
+        try await client
+            .from("profiles")
+            .update(UsernameUpdate(username: username))
             .eq("id", value: userId)
             .execute()
     }

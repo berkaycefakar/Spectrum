@@ -132,6 +132,7 @@ class SessionStore: ObservableObject {
     func signInWithApple(idToken: String, nonce: String, fullName: String?) async throws {
         errorMessage = nil
         do {
+            suggestedUsername = fullName
             try await SupabaseManager.shared.signInWithApple(idToken: idToken, nonce: nonce, fullName: fullName)
             await refreshAfterExternalSignIn()
         } catch {
@@ -245,6 +246,17 @@ class SessionStore: ObservableObject {
         isLoading = false
     }
     
+    /// Apple and Google sign-ups arrive with no username: the database creates the profile
+    /// row empty before the app gets a chance to name it. Until one is picked the person is
+    /// unsearchable and shows up as "Anonymous", so the app asks before anything else.
+    var needsUsername: Bool {
+        guard isAuthenticated, let profile = currentProfile else { return false }
+        return (profile.username ?? "").trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    /// The name Apple shares on the very first sign-in only, kept to prefill the picker.
+    var suggestedUsername: String?
+
     // MARK: - Profile Loading
     
     func loadProfile() async {

@@ -75,6 +75,10 @@ struct ContentView: View {
                 musicAuth.hasDismissedExplainer = true
             }
         }
+        .fullScreenCover(isPresented: usernameBinding) {
+            UsernameSetupView()
+                .interactiveDismissDisabled()
+        }
         // Sits above everything, signed in or not: the reset link has already established a
         // session, so this has to be the thing the user lands on.
         .fullScreenCover(isPresented: $sessionStore.isPasswordRecovery) {
@@ -84,11 +88,21 @@ struct ContentView: View {
         }
     }
 
+    /// No way out but picking one: an unnamed account can't be found, followed or credited.
+    private var usernameBinding: Binding<Bool> {
+        Binding(get: {
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-forceUsernameSetup") { return true }
+            #endif
+            return !DemoMode.isOn && sessionStore.needsUsername
+        }, set: { _ in })
+    }
+
     /// Only worth interrupting a signed-in user — the landing and auth screens work fine
     /// without catalog access.
     private var musicAccessBinding: Binding<Bool> {
         Binding(
-            get: { sessionStore.isAuthenticated && musicAuth.shouldShowExplainer },
+            get: { sessionStore.isAuthenticated && !sessionStore.needsUsername && musicAuth.shouldShowExplainer },
             set: { isPresented in
                 if !isPresented { musicAuth.hasDismissedExplainer = true }
             }

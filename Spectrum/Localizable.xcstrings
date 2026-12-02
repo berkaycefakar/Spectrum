@@ -5780,6 +5780,116 @@
           }
         }
       }
+    },
+    "Share Profile": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profili Paylaş"
+          }
+        }
+      }
+    },
+    "Follow %@ on Spectrum": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spectrum'da %@ hesabını takip et"
+          }
+        }
+      }
+    },
+    "Pick a username": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir kullanıcı adı seç"
+          }
+        }
+      }
+    },
+    "It's how friends find and follow you. You can change it later in Edit Profile.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arkadaşların seni bununla bulup takip eder. Sonra Profili Düzenle'den değiştirebilirsin."
+          }
+        }
+      }
+    },
+    "username": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "kullanıcıadı"
+          }
+        }
+      }
+    },
+    "Continue": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Devam"
+          }
+        }
+      }
+    },
+    "@%@ is yours if you want it.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "@%@ müsait, senin olabilir."
+          }
+        }
+      }
+    },
+    "Letters, numbers, \"_\" and \".\" — 3 to 20 characters.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Harf, rakam, \"_\" ve \".\" — 3 ile 20 karakter."
+          }
+        }
+      }
+    },
+    "Couldn't check that name. Check your connection.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu ad kontrol edilemedi. Bağlantını kontrol et."
+          }
+        }
+      }
+    },
+    "Keep it to 20 characters or fewer.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En fazla 20 karakter olsun."
+          }
+        }
+      }
+    },
+    "Use only letters, numbers, \"_\" and \".\".": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sadece harf, rakam, \"_\" ve \".\" kullan."
+          }
+        }
+      }
     }
   },
   "version": "1.1"
