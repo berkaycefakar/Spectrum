@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spectrum profile</title>
+<meta name="apple-itunes-app" content="app-id=6796357411">
+<meta property="og:title" content="Follow me on Spectrum">
+<meta property="og:description" content="Rate, review and log the music you love.">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; }
+  body { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 24px 16px;
+         background: radial-gradient(120% 70% at 50% 0%, #2a1636 0%, #0a080d 60%); color: #fff;
+         font-family: -apple-system, system-ui, sans-serif; text-align: center; }
+  main { width: 100%; max-width: 380px; }
+  .icon { width: 88px; height: 88px; border-radius: 22px; }
+  h1 { font-size: 30px; font-weight: 800; margin-top: 22px; letter-spacing: -0.5px; word-break: break-word; }
+  p { color: rgba(255,255,255,.65); margin-top: 10px; line-height: 1.45; }
+  .bands { display: flex; gap: 6px; justify-content: center; margin: 20px 0 28px; }
+  .bands i { width: 26px; height: 5px; border-radius: 3px; display: block; }
+  a.btn { display: block; padding: 16px; border-radius: 16px; font-weight: 700; text-decoration: none; margin-top: 12px; }
+  .primary { background: #fff; color: #000; }
+  .secondary { background: rgba(255,255,255,.1); color: #fff; }
+</style>
+</head>
+<body>
+<main>
+  <img class="icon" src="https://berkaycefakar.github.io/Spectrum/icon.png" alt="" onerror="this.style.display='none'">
+  <h1 id="name">Spectrum</h1>
+  <p>Rate, review and log the music you love. Follow friends and see what they're listening to.</p>
+  <div class="bands"><i style="background:#FF2D55"></i><i style="background:#FF9500"></i><i style="background:#FFD60A"></i><i style="background:#34DC78"></i><i style="background:#5AC8FA"></i><i style="background:#0A84FF"></i><i style="background:#9652FF"></i></div>
+  <a class="btn primary" id="open" href="#">Open in Spectrum</a>
+  <a class="btn secondary" href="https://apps.apple.com/app/id6796357411">Get Spectrum on the App Store</a>
+</main>
+<script>
+  var q = new URLSearchParams(location.search);
+  var id = (q.get('id') || '').toLowerCase();
+  var name = (q.get('n') || '').slice(0, 40);
+  var ok = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id);
+  if (name) document.getElementById('name').textContent = '@' + name;
+  var open = document.getElementById('open');
+  if (ok) {
+    var deep = 'spectrum://user/' + id;
+    open.href = deep;
+    location.href = deep;
+  } else {
+    open.style.display = 'none';
+  }
+</script>
+</body>
+</html>

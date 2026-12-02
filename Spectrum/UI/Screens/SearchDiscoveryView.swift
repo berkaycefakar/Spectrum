@@ -1095,6 +1095,15 @@ DiaryEntryRow(userId: userId, isOwner: isCurrentUser, count: totals.songs + tota
         .navigationTitle(profile?.username ?? String(localized: "Profile", bundle: appStringsBundle))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if let profile {
+                ToolbarItem(placement: .topBarTrailing) {
+                    ShareLink(item: profile.shareURL, message: Text(profile.shareMessage)) {
+                        Image(systemName: "square.and.arrow.up")
+                            .foregroundStyle(.white)
+                    }
+                    .accessibilityLabel(Text("Share Profile", bundle: appStringsBundle))
+                }
+            }
             // Report / block on someone else's profile — Guideline 1.2 wants both reachable
             // from the person, not only from an individual post.
             if !isCurrentUser, profile != nil {

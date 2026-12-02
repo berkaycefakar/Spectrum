@@ -110,6 +110,14 @@ struct ProfileCoverHeader: View {
 
     private var bannerButtons: some View {
         HStack(spacing: 8) {
+            ShareLink(item: profile.shareURL, message: Text(profile.shareMessage)) {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 32, height: 32)
+                    .background(.ultraThinMaterial, in: Circle())
+            }
+            .accessibilityLabel(Text("Share Profile", bundle: appStringsBundle))
             if let onChangeCover {
                 Button(action: onChangeCover) {
                     Image(systemName: "photo.on.rectangle")
@@ -658,5 +666,23 @@ struct CoverPickerSheet: View {
         .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
+    }
+}
+
+
+extension Profile {
+    /// A web link, so it opens for anyone: the page hands off to spectrum://user/<id> when
+    /// the app is installed and to the App Store when it isn't. Keyed by id, not username,
+    /// so it keeps working after a rename.
+    var shareURL: URL {
+        var c = URLComponents(string: "https://berkaycefakar.github.io/Spectrum/u.html")!
+        c.queryItems = [URLQueryItem(name: "id", value: id.uuidString.lowercased())]
+        if let username, !username.isEmpty { c.queryItems?.append(URLQueryItem(name: "n", value: username)) }
+        return c.url!
+    }
+
+    var shareMessage: String {
+        let name = username.map { "@\($0)" } ?? ""
+        return String(localized: "Follow \(name) on Spectrum", bundle: appStringsBundle)
     }
 }

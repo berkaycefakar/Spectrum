@@ -59,6 +59,12 @@ struct SpectrumApp: App {
                     // needs the verifier stored on this device). Before this, any
                     // spectrum://x?type=recovery link put a signed-in user on a password
                     // screen they could only leave by changing the password or signing out.
+                    // spectrum://user/<uuid>, from a shared profile link. Opening a profile
+                    // is all it can do, so it needs no more trust than a tap on a username.
+                    if url.host == "user", let id = url.pathComponents.dropFirst().first {
+                        PushRouter.shared.open("user:\(id)")
+                        return
+                    }
                     guard url.host == "auth-callback" else { return }
                     // Checked before the exchange: PKCE reports a recovery link as a plain
                     // `.signedIn`, so the URL is the only place it says what it was for.
