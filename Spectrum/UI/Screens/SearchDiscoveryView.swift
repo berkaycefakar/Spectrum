@@ -46,18 +46,18 @@ struct SearchDiscoveryView: View {
 
     /// Full pool of mood shortcuts to sample from.
     private static let vibePool: [TrendingVibe] = [
-        TrendingVibe(name: String(localized: "Late Night Drive", bundle: appStringsBundle), gradient: [Color(hex: "#1a1a2e"), Color(hex: "#16213e")], icon: "car.fill", query: "synthwave"),
-        TrendingVibe(name: String(localized: "Gym Hype", bundle: appStringsBundle), gradient: [Color(hex: "#ff416c"), Color(hex: "#ff4b2b")], icon: "bolt.fill", query: "workout hype"),
-        TrendingVibe(name: String(localized: "Heartbreak", bundle: appStringsBundle), gradient: [Color(hex: "#667eea"), Color(hex: "#764ba2")], icon: "heart.slash.fill", query: "sad breakup songs"),
-        TrendingVibe(name: String(localized: "Chill Vibes", bundle: appStringsBundle), gradient: [Color(hex: "#11998e"), Color(hex: "#38ef7d")], icon: "leaf.fill", query: "lofi chill"),
-        TrendingVibe(name: String(localized: "Party Mode", bundle: appStringsBundle), gradient: [Color(hex: "#f12711"), Color(hex: "#f5af19")], icon: "sparkles", query: "party hits"),
-        TrendingVibe(name: String(localized: "Focus Flow", bundle: appStringsBundle), gradient: [Color(hex: "#4776E6"), Color(hex: "#8E54E9")], icon: "brain.head.profile", query: "lofi study"),
-        TrendingVibe(name: String(localized: "Rainy Day", bundle: appStringsBundle), gradient: [Color(hex: "#3a6073"), Color(hex: "#16222a")], icon: "cloud.rain.fill", query: "acoustic mellow"),
+        TrendingVibe(name: String(localized: "Late Night Drive", bundle: appStringsBundle), gradient: [Color(hex: "#1a1a2e"), Color(hex: "#16213e")], icon: "car.fill", query: "late night driving"),
+        TrendingVibe(name: String(localized: "Gym Hype", bundle: appStringsBundle), gradient: [Color(hex: "#ff416c"), Color(hex: "#ff4b2b")], icon: "bolt.fill", query: "workout"),
+        TrendingVibe(name: String(localized: "Heartbreak", bundle: appStringsBundle), gradient: [Color(hex: "#667eea"), Color(hex: "#764ba2")], icon: "heart.slash.fill", query: "heartbreak"),
+        TrendingVibe(name: String(localized: "Chill Vibes", bundle: appStringsBundle), gradient: [Color(hex: "#11998e"), Color(hex: "#38ef7d")], icon: "leaf.fill", query: "chill"),
+        TrendingVibe(name: String(localized: "Party Mode", bundle: appStringsBundle), gradient: [Color(hex: "#f12711"), Color(hex: "#f5af19")], icon: "sparkles", query: "party"),
+        TrendingVibe(name: String(localized: "Focus Flow", bundle: appStringsBundle), gradient: [Color(hex: "#4776E6"), Color(hex: "#8E54E9")], icon: "brain.head.profile", query: "focus"),
+        TrendingVibe(name: String(localized: "Rainy Day", bundle: appStringsBundle), gradient: [Color(hex: "#3a6073"), Color(hex: "#16222a")], icon: "cloud.rain.fill", query: "rainy day"),
         TrendingVibe(name: String(localized: "Summer Heat", bundle: appStringsBundle), gradient: [Color(hex: "#f7971e"), Color(hex: "#ffd200")], icon: "sun.max.fill", query: "summer hits"),
-        TrendingVibe(name: String(localized: "Throwback", bundle: appStringsBundle), gradient: [Color(hex: "#8E2DE2"), Color(hex: "#4A00E0")], icon: "backward.fill", query: "2000s throwback"),
-        TrendingVibe(name: String(localized: "Deep Focus", bundle: appStringsBundle), gradient: [Color(hex: "#000428"), Color(hex: "#004e92")], icon: "headphones", query: "ambient focus"),
-        TrendingVibe(name: String(localized: "Feel Good", bundle: appStringsBundle), gradient: [Color(hex: "#f857a6"), Color(hex: "#ff5858")], icon: "face.smiling.fill", query: "feel good hits"),
-        TrendingVibe(name: String(localized: "Midnight Mood", bundle: appStringsBundle), gradient: [Color(hex: "#232526"), Color(hex: "#414345")], icon: "moon.stars.fill", query: "midnight r&b")
+        TrendingVibe(name: String(localized: "Throwback", bundle: appStringsBundle), gradient: [Color(hex: "#8E2DE2"), Color(hex: "#4A00E0")], icon: "backward.fill", query: "2000s hits"),
+        TrendingVibe(name: String(localized: "Deep Focus", bundle: appStringsBundle), gradient: [Color(hex: "#000428"), Color(hex: "#004e92")], icon: "headphones", query: "deep focus"),
+        TrendingVibe(name: String(localized: "Feel Good", bundle: appStringsBundle), gradient: [Color(hex: "#f857a6"), Color(hex: "#ff5858")], icon: "face.smiling.fill", query: "feel good"),
+        TrendingVibe(name: String(localized: "Midnight Mood", bundle: appStringsBundle), gradient: [Color(hex: "#232526"), Color(hex: "#414345")], icon: "moon.stars.fill", query: "late night r&b")
     ]
     
     /// What this app's own users have logged recently. Empty until the community is active.
@@ -466,10 +466,12 @@ struct DiscoveryContentView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 12) {
                         ForEach(trendingVibes) { vibe in
-                            TrendingVibeCard(vibe: vibe) {
-                                // Search the mood's musical query, not its display label.
-                                searchText = vibe.query
+                            NavigationLink {
+                                VibeDetailView(vibe: vibe, selectedTrack: $selectedTrack)
+                            } label: {
+                                TrendingVibeCard(vibe: vibe)
                             }
+                            .buttonStyle(.plain)
                         }
                     }
                     .padding(.horizontal)
@@ -528,69 +530,145 @@ struct DiscoveryContentView: View {
 
 struct TrendingVibeCard: View {
     let vibe: TrendingVibe
-    let onTap: () -> Void
 
-    /// Three real covers for this mood, fetched once per session so the tile shows music
-    /// rather than an icon on a gradient.
     @State private var covers: [URL] = []
-    private static var cache: [String: [URL]] = [:]
 
     var body: some View {
-        Button(action: onTap) {
-            ZStack(alignment: .bottomLeading) {
-                LinearGradient(colors: vibe.gradient, startPoint: .topLeading, endPoint: .bottomTrailing)
+        ZStack(alignment: .bottomLeading) {
+            LinearGradient(colors: vibe.gradient, startPoint: .topLeading, endPoint: .bottomTrailing)
 
-                // Fanned covers on the right; the icon stands in until they load.
-                ZStack {
-                    if covers.isEmpty {
-                        Image(systemName: vibe.icon)
-                            .font(.system(size: 34, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.35))
-                    }
-                    ForEach(Array(covers.prefix(3).enumerated()), id: \.offset) { i, url in
-                        AsyncImage(url: url) { phase in
-                            if let image = phase.image {
-                                image.resizable().scaledToFill()
-                            } else {
-                                Color.white.opacity(0.08)
-                            }
+            // Fanned covers from the mood's playlist; the icon stands in until they load.
+            ZStack {
+                if covers.isEmpty {
+                    Image(systemName: vibe.icon)
+                        .font(.system(size: 34, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.35))
+                }
+                ForEach(Array(covers.prefix(3).enumerated()), id: \.offset) { i, url in
+                    AsyncImage(url: url) { phase in
+                        if let image = phase.image {
+                            image.resizable().scaledToFill()
+                        } else {
+                            Color.white.opacity(0.08)
                         }
-                        .frame(width: 58, height: 58)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                        .shadow(color: .black.opacity(0.35), radius: 6, y: 3)
-                        .rotationEffect(.degrees(Double(i - 1) * 10))
-                        .offset(x: CGFloat(i - 1) * 26, y: i == 1 ? -6 : 2)
-                        .zIndex(i == 1 ? 1 : 0)
                     }
+                    .frame(width: 58, height: 58)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .shadow(color: .black.opacity(0.35), radius: 6, y: 3)
+                    .rotationEffect(.degrees(Double(i - 1) * 10))
+                    .offset(x: CGFloat(i - 1) * 26, y: i == 1 ? -6 : 2)
+                    .zIndex(i == 1 ? 1 : 0)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                .padding(.top, 14)
-                .padding(.trailing, 40)
-
-                LinearGradient(colors: [.clear, .black.opacity(0.45)], startPoint: .center, endPoint: .bottom)
-
-                HStack(spacing: 6) {
-                    Image(systemName: vibe.icon).font(.caption.weight(.bold))
-                    Text(vibe.name)
-                        .font(.subheadline.weight(.bold))
-                        .lineLimit(1)
-                }
-                .foregroundStyle(.white)
-                .padding(12)
             }
-            .frame(width: 176, height: 118)
-            .clipShape(RoundedRectangle(cornerRadius: 18))
-            .overlay(RoundedRectangle(cornerRadius: 18).stroke(.white.opacity(0.15), lineWidth: 1))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            .padding(.top, 14)
+            .padding(.trailing, 40)
+
+            LinearGradient(colors: [.clear, .black.opacity(0.45)], startPoint: .center, endPoint: .bottom)
+
+            HStack(spacing: 6) {
+                Image(systemName: vibe.icon).font(.caption.weight(.bold))
+                Text(vibe.name)
+                    .font(.subheadline.weight(.bold))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(.white)
+            .padding(12)
         }
-        .buttonStyle(.plain)
+        .frame(width: 176, height: 118)
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(.white.opacity(0.15), lineWidth: 1))
+        .contentShape(RoundedRectangle(cornerRadius: 18))
         .task(id: vibe.query) {
-            if let hit = Self.cache[vibe.query] { covers = hit; return }
-            guard let tracks = try? await MusicService.shared.search(query: vibe.query) else { return }
+            guard let result = await VibeStore.shared.tracks(for: vibe.query) else { return }
             var seen = Set<String>()
-            let urls = tracks.filter { seen.insert($0.artworkUrl100).inserted }
+            covers = result.tracks.filter { seen.insert($0.artworkUrl100).inserted }
+                .prefix(3)
                 .compactMap { URL(string: $0.artworkUrl100.replacingOccurrences(of: "100x100", with: "200x200")) }
-            Self.cache[vibe.query] = Array(urls.prefix(3))
-            covers = Array(urls.prefix(3))
+        }
+    }
+}
+
+/// One fetch per mood per session, shared by the card's covers and the mood's page.
+@MainActor
+final class VibeStore {
+    static let shared = VibeStore()
+    private var cache: [String: (playlist: String?, tracks: [Track])] = [:]
+
+    func tracks(for query: String) async -> (playlist: String?, tracks: [Track])? {
+        if let hit = cache[query] { return hit }
+        guard let result = try? await MusicService.shared.vibeTracks(query: query), !result.tracks.isEmpty else { return nil }
+        cache[query] = result
+        return result
+    }
+}
+
+// MARK: - Vibe Detail
+
+/// A mood's own page: its colors up top, then the songs from Apple Music's playlist for it.
+struct VibeDetailView: View {
+    let vibe: TrendingVibe
+    @Binding var selectedTrack: Track?
+
+    @State private var tracks: [Track] = []
+    @State private var playlist: String?
+    @State private var loading = true
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                ZStack(alignment: .bottomLeading) {
+                    LinearGradient(colors: vibe.gradient, startPoint: .topLeading, endPoint: .bottomTrailing)
+                    LinearGradient(colors: [.clear, .black], startPoint: .center, endPoint: .bottom)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Image(systemName: vibe.icon)
+                            .font(.system(size: 30, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.85))
+                        Text(vibe.name)
+                            .font(.system(size: 36, weight: .heavy))
+                            .foregroundStyle(.white)
+                        if let playlist {
+                            Text("From \(playlist) on Apple Music")
+                                .font(.subheadline)
+                                .foregroundStyle(.white.opacity(0.7))
+                        }
+                    }
+                    .padding(20)
+                }
+                .frame(height: 260)
+
+                if loading {
+                    ProgressView().tint(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 40)
+                } else if tracks.isEmpty {
+                    Text("Couldn't load songs for this vibe.")
+                        .foregroundStyle(.white.opacity(0.5))
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 40)
+                } else {
+                    LazyVStack(spacing: 12) {
+                        ForEach(tracks) { track in
+                            QuickAddTrackRow(track: track) { selectedTrack = track }
+                        }
+                    }
+                    .padding(.horizontal)
+                    .padding(.top, 16)
+                }
+            }
+            .padding(.bottom, 120)
+        }
+        .background(Color.black.ignoresSafeArea())
+        .ignoresSafeArea(edges: .top)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarHidden(false)
+        .task {
+            if let result = await VibeStore.shared.tracks(for: vibe.query) {
+                tracks = result.tracks
+                playlist = result.playlist
+            }
+            loading = false
         }
     }
 }

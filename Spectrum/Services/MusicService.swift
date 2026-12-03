@@ -29,6 +29,34 @@ class MusicService {
         }
     }
 
+    // MARK: - Vibes
+
+    /// Songs for a Discover mood: the tracks of Apple Music's own editorial playlist for it,
+    /// rather than songs whose *title* happens to contain the mood's words.
+    /// Falls back to any matching playlist, then to a plain song search.
+    func vibeTracks(query: String) async throws -> (playlist: String?, tracks: [Track]) {
+        do {
+            var request = MusicCatalogSearchRequest(term: query, types: [Playlist.self])
+            request.limit = 10
+            let playlists = Array(try await request.response().playlists)
+            let pick = playlists.first { $0.curatorName == "Apple Music" } ?? playlists.first
+            if let pick {
+                let detailed = try await pick.with([.tracks])
+                let songs: [Song] = (detailed.tracks ?? []).compactMap {
+                    if case .song(let song) = $0 { return song } else { return nil }
+                }
+                if !songs.isEmpty {
+                    let full = await withRelationships(Array(songs.prefix(50)))
+                    return (pick.name, full.map { mapSongToTrack($0) })
+                }
+            }
+            return (nil, try await search(query: query))
+        } catch {
+            logFailure("vibeTracks(query: \(query))", error)
+            throw error
+        }
+    }
+
     /// Refetches songs with their album and artist relationships populated.
     /// Falls back to the originals if the follow-up request fails — partial data beats none.
     private func withRelationships(_ songs: [Song]) async -> [Song] {

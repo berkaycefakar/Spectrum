@@ -5940,6 +5940,26 @@
           }
         }
       }
+    },
+    "From %@ on Apple Music": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Music'teki %@ listesinden"
+          }
+        }
+      }
+    },
+    "Couldn't load songs for this vibe.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu vibe için şarkılar yüklenemedi."
+          }
+        }
+      }
     }
   },
   "version": "1.1"
