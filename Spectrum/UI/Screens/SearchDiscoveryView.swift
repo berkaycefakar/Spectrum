@@ -39,6 +39,7 @@ struct SearchDiscoveryView: View {
     
     // A rotating selection is shown each launch (see `.task`) so Discover doesn't feel static.
     @State private var trendingVibes: [TrendingVibe] = []
+    @FocusState private var searchFocused: Bool
     @StateObject private var reselection = TabReselectionState.shared
     /// Value-based navigation so tapping Discover while already on it returns to the root.
     @State private var path = NavigationPath()
@@ -105,6 +106,8 @@ struct SearchDiscoveryView: View {
                     .padding(.top, 20)
                     .padding(.bottom, 100)
                 }
+                .scrollDismissesKeyboard(.immediately)
+                .onTapGesture { searchFocused = false }
                 .tracksTabBarScroll(tab: 1)
             }
             .appRouteDestinations()
@@ -137,6 +140,7 @@ struct SearchDiscoveryView: View {
                 .foregroundStyle(.white.opacity(0.6))
             
             TextField("Songs, albums, artists, users...", text: $searchText)
+                .focused($searchFocused)
                 .foregroundStyle(.white)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
@@ -525,39 +529,68 @@ struct DiscoveryContentView: View {
 struct TrendingVibeCard: View {
     let vibe: TrendingVibe
     let onTap: () -> Void
-    
+
+    /// Three real covers for this mood, fetched once per session so the tile shows music
+    /// rather than an icon on a gradient.
+    @State private var covers: [URL] = []
+    private static var cache: [String: [URL]] = [:]
+
     var body: some View {
         Button(action: onTap) {
-            VStack(spacing: 10) {
+            ZStack(alignment: .bottomLeading) {
+                LinearGradient(colors: vibe.gradient, startPoint: .topLeading, endPoint: .bottomTrailing)
+
+                // Fanned covers on the right; the icon stands in until they load.
                 ZStack {
-                    RoundedRectangle(cornerRadius: 16)
-                        .fill(
-                            LinearGradient(
-                                colors: vibe.gradient,
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                    
-                    Image(systemName: vibe.icon)
-                        .font(.system(size: 24))
-                        .foregroundStyle(.white.opacity(0.8))
+                    if covers.isEmpty {
+                        Image(systemName: vibe.icon)
+                            .font(.system(size: 34, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.35))
+                    }
+                    ForEach(Array(covers.prefix(3).enumerated()), id: \.offset) { i, url in
+                        AsyncImage(url: url) { phase in
+                            if let image = phase.image {
+                                image.resizable().scaledToFill()
+                            } else {
+                                Color.white.opacity(0.08)
+                            }
+                        }
+                        .frame(width: 58, height: 58)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .shadow(color: .black.opacity(0.35), radius: 6, y: 3)
+                        .rotationEffect(.degrees(Double(i - 1) * 10))
+                        .offset(x: CGFloat(i - 1) * 26, y: i == 1 ? -6 : 2)
+                        .zIndex(i == 1 ? 1 : 0)
+                    }
                 }
-                .frame(width: 80, height: 80)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16)
-                        .stroke(.white.opacity(0.2), lineWidth: 1)
-                )
-                .shadow(color: vibe.gradient.first?.opacity(0.4) ?? .clear, radius: 10)
-                
-                Text(vibe.name)
-                    .font(.caption)
-                    .fontWeight(.medium)
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                .padding(.top, 14)
+                .padding(.trailing, 40)
+
+                LinearGradient(colors: [.clear, .black.opacity(0.45)], startPoint: .center, endPoint: .bottom)
+
+                HStack(spacing: 6) {
+                    Image(systemName: vibe.icon).font(.caption.weight(.bold))
+                    Text(vibe.name)
+                        .font(.subheadline.weight(.bold))
+                        .lineLimit(1)
+                }
+                .foregroundStyle(.white)
+                .padding(12)
             }
-            .frame(width: 90)
-            .drawingGroup()
+            .frame(width: 176, height: 118)
+            .clipShape(RoundedRectangle(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(.white.opacity(0.15), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .task(id: vibe.query) {
+            if let hit = Self.cache[vibe.query] { covers = hit; return }
+            guard let tracks = try? await MusicService.shared.search(query: vibe.query) else { return }
+            var seen = Set<String>()
+            let urls = tracks.filter { seen.insert($0.artworkUrl100).inserted }
+                .compactMap { URL(string: $0.artworkUrl100.replacingOccurrences(of: "100x100", with: "200x200")) }
+            Self.cache[vibe.query] = Array(urls.prefix(3))
+            covers = Array(urls.prefix(3))
         }
     }
 }
