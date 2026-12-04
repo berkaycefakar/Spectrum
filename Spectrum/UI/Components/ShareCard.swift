@@ -97,7 +97,7 @@ struct ShareCard: View {
     private var stars: some View {
         HStack(spacing: 10) {
             ForEach(1...5, id: \.self) { index in
-                Image(systemName: starName(for: index))
+                StarGlyph(fill: StarScale.fill(for: index, stars: displayRating))
                     .font(.system(size: 46, weight: .semibold))
                     .foregroundStyle(vibe)
             }
@@ -107,11 +107,6 @@ struct ShareCard: View {
                 .foregroundStyle(.white.opacity(0.65))
                 .padding(.leading, 8)
         }
-    }
-
-    /// Matches the half-star logic the log page uses, so the card can't disagree with the app.
-    private func starName(for index: Int) -> String {
-        StarScale.symbol(for: index, stars: displayRating)
     }
 
     private var footer: some View {

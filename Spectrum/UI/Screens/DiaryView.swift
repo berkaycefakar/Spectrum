@@ -251,21 +251,38 @@ struct DiaryView: View {
 
 /// Five small stars filled to a 0–5 score, halves included.
 /// One rule for turning a 0...5 score into stars, used by every star row, chart and share
-/// card. Scores carry a tenth (4.3), stars only show halves, so the score snaps to the
-/// *nearest* half: 4.3 -> 4.5 stars, 4.2 -> 4. Before this, some screens floored (4.9 showed
-/// 4.5 stars), one rounded to nearest, and the charts rounded up (4.1 landed in the 5-star bar).
+/// card. Scores carry a tenth, and the stars show it: each star fills by exactly its share of
+/// the score, the way the App Store draws an average, so 4.3 fills the fifth star 30% and a
+/// 4.8 visibly differs from a 4.9. (Before, most screens floored to a half star, one rounded,
+/// and the charts rounded up, so the same score drew differently screen to screen.)
 enum StarScale {
-    static func symbol(for index: Int, stars: Double) -> String {
-        let snapped = (stars * 2).rounded() / 2
-        if snapped >= Double(index) { return "star.fill" }
-        if snapped >= Double(index) - 0.5 { return "star.leadinghalf.filled" }
-        return "star"
+    /// 0...1: how much of star `index` (1...5) a score fills.
+    static func fill(for index: Int, stars: Double) -> Double {
+        min(max(stars - Double(index - 1), 0), 1)
     }
 
     /// The whole-star bar a score is counted in: nearest whole star, halves round up
     /// (3.5 -> 4, 3.4 -> 3), never below 1.
     static func bucket(_ stars: Double) -> Int {
         max(1, min(5, Int(stars.rounded())))
+    }
+}
+
+/// One star, filled left to right by `fill` (0...1). Takes the surrounding foreground style;
+/// the empty part is the outline in the same colour.
+struct StarGlyph: View {
+    let fill: Double
+
+    var body: some View {
+        Image(systemName: "star")
+            .overlay {
+                Image(systemName: "star.fill")
+                    .mask(alignment: .leading) {
+                        GeometryReader { g in
+                            Rectangle().frame(width: g.size.width * fill)
+                        }
+                    }
+            }
     }
 }
 
@@ -276,7 +293,7 @@ struct StarRow: View {
     var body: some View {
         HStack(spacing: 1) {
             ForEach(1...5, id: \.self) { i in
-                Image(systemName: StarScale.symbol(for: i, stars: stars))
+                StarGlyph(fill: StarScale.fill(for: i, stars: stars))
                     .font(.system(size: size, weight: .semibold))
             }
         }

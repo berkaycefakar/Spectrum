@@ -739,11 +739,6 @@ struct ArtistReviewRow: View {
     /// Photo + catalog id resolved from MusicKit; nil until the lookup lands (or if it fails).
     var brief: ArtistBrief? = nil
 
-    /// Full, half or empty star for position `index`, from the 0–10 stored rating.
-    private func starSymbol(for index: Int) -> String {
-        StarScale.symbol(for: index, stars: review.rating / 2)
-    }
-
     var body: some View {
         NavigationLink(value: AppRoute.artist(name: review.artistName, id: brief?.id)) {
             HStack(spacing: 16) {
@@ -760,7 +755,7 @@ struct ArtistReviewRow: View {
                     // one place in the app where a user's own rating was displayed wrong.
                     HStack(spacing: 4) {
                         ForEach(1...5, id: \.self) { index in
-                            Image(systemName: starSymbol(for: index))
+                            StarGlyph(fill: StarScale.fill(for: index, stars: review.rating / 2))
                                 .font(.caption2)
                                 .foregroundStyle(Color(hex: review.vibeColor))
                         }

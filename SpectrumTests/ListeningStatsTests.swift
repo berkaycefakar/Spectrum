@@ -62,13 +62,13 @@ struct ListeningStatsTests {
         #expect(byStar[3] == 1)
     }
 
-    /// Star rows snap the score to the nearest half star.
-    @Test func starRowsSnapToNearestHalf() {
-        let row = { (s: Double) in (1...5).map { StarScale.symbol(for: $0, stars: s) } }
-        #expect(row(4.3) == ["star.fill", "star.fill", "star.fill", "star.fill", "star.leadinghalf.filled"])
-        #expect(row(4.2) == ["star.fill", "star.fill", "star.fill", "star.fill", "star"])
-        #expect(row(4.8) == Array(repeating: "star.fill", count: 5))
-        #expect(row(0.1) == Array(repeating: "star", count: 5))
+    /// Each star fills by its exact share of the score.
+    @Test func starsFillByTheExactScore() {
+        let row = { (s: Double) in (1...5).map { (StarScale.fill(for: $0, stars: s) * 10).rounded() / 10 } }
+        #expect(row(4.3) == [1, 1, 1, 1, 0.3])
+        #expect(row(2.5) == [1, 1, 0.5, 0, 0])
+        #expect(row(5) == [1, 1, 1, 1, 1])
+        #expect(row(0.1) == [0.1, 0, 0, 0, 0])
         #expect(CommunityStats(ratings: [8.2, 9.8], vibeHexes: []).starCounts == [0, 0, 0, 1, 1])
     }
 
