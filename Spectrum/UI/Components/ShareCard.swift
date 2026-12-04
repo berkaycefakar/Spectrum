@@ -111,9 +111,7 @@ struct ShareCard: View {
 
     /// Matches the half-star logic the log page uses, so the card can't disagree with the app.
     private func starName(for index: Int) -> String {
-        if Double(index) <= displayRating { return "star.fill" }
-        if Double(index) - 0.5 <= displayRating { return "star.leadinghalf.filled" }
-        return "star"
+        StarScale.symbol(for: index, stars: displayRating)
     }
 
     private var footer: some View {

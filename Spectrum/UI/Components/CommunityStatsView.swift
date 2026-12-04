@@ -94,7 +94,7 @@ struct CommunityStats {
     let vibes: [VibeShare]
 
     /// How many logs landed on each whole star, index 0 = 1 star … 4 = 5 stars. Part stars
-    /// round up (3.5 and 3.2 count as 4), the way the App Store groups them.
+    /// go to the nearest whole star (3.5 -> 4, 3.2 -> 3), so a 4.1 isn't counted as a 5.
     let starCounts: [Int]
 
     var topVibe: VibeShare? { vibes.first }
@@ -103,7 +103,7 @@ struct CommunityStats {
     init(ratings: [Double], vibeHexes: [String]) {
         count = ratings.count
         var stars = [0, 0, 0, 0, 0]
-        for r in ratings { stars[min(max(Int((r / 2 - 0.001).rounded(.up)), 1), 5) - 1] += 1 }
+        for r in ratings { stars[StarScale.bucket(r / 2) - 1] += 1 }
         starCounts = stars
         averageRating = ratings.isEmpty
             ? 0

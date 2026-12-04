@@ -61,12 +61,11 @@ struct ListeningStats {
             .map { VibeShare(hex: $0.key, count: $0.value, share: CGFloat($0.value) / vibeTotal) }
 
         // --- Ratings ---------------------------------------------------------------
-        // Stored 0...10, shown 0...5. A half star rounds *up* into its star: someone who
-        // gave 3.5 was closer to liking it, and a "0 stars" column made of unrated logs
-        // would dominate the chart.
+        // Stored 0...10, shown 0...5. Nearest whole star, a half rounds up (3.5 -> 4) and
+        // nothing drops below 1, so there's no "0 stars" column.
         var starCounts: [Int: Int] = [:]
         for entry in entries {
-            let stars = max(1, min(5, Int((Double(entry.rating) / 2.0).rounded(.up))))
+            let stars = StarScale.bucket(Double(entry.rating) / 2.0)
             starCounts[stars, default: 0] += 1
         }
         let busiestStar = CGFloat(starCounts.values.max() ?? 1)

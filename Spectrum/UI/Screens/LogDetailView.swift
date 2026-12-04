@@ -131,9 +131,10 @@ struct LogDetailView: View {
                         HStack(spacing: 8) {
                             let displayRating = Double(review.rating) / 2.0
                             ForEach(1...5, id: \.self) { index in
-                                Image(systemName: Double(index) <= displayRating ? "star.fill" : (Double(index) - 0.5 <= displayRating ? "star.leadinghalf.filled" : "star"))
+                                let symbol = StarScale.symbol(for: index, stars: displayRating)
+                                Image(systemName: symbol)
                                     .font(.title2)
-                                    .foregroundStyle(Double(index) <= displayRating + 0.5 ? .yellow : .gray.opacity(0.5))
+                                    .foregroundStyle(symbol == "star" ? .gray.opacity(0.5) : .yellow)
                             }
                             Text(String(format: "%.1f", displayRating))
                                 .font(.title3)

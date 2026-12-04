@@ -785,8 +785,7 @@ struct TrackReviewCard: View {
     private var starRow: some View {
         HStack(spacing: 2) {
             ForEach(1...5, id: \.self) { i in
-                let d = Double(i)
-                Image(systemName: stars >= d ? "star.fill" : (stars >= d - 0.5 ? "star.leadinghalf.filled" : "star"))
+                Image(systemName: StarScale.symbol(for: i, stars: stars))
                     .font(.system(size: 11, weight: .semibold))
             }
         }

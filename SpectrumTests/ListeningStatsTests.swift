@@ -17,7 +17,7 @@ struct ListeningStatsTests {
     }
 
     private func summary(
-        _ entries: [(vibe: String, rating: Int, day: String)]
+        _ entries: [(vibe: String, rating: Double, day: String)]
     ) -> SupabaseManager.UserLogSummary {
         SupabaseManager.UserLogSummary(entries: entries.map {
             .init(vibeColor: $0.vibe, rating: Double($0.rating), createdAt: date($0.day))
@@ -42,6 +42,34 @@ struct ListeningStatsTests {
         #expect(byStar[5] == 2)
         #expect(byStar[4] == 1)
         #expect(byStar[1] == 1)
+    }
+
+    /// Tenths go to the nearest whole star: a 4.1 is a 4, not a 5.
+    @Test func decimalRatingsBucketToNearestStar() {
+        let stats = ListeningStats(
+            summary: summary([
+                ("#FF3B30", 8.2, "2026-01-05"),  // 4.1 → 4
+                ("#FF3B30", 7.0, "2026-01-06"),  // 3.5 → 4
+                ("#FF3B30", 6.8, "2026-01-07"),  // 3.4 → 3
+                ("#FF3B30", 9.8, "2026-01-08")   // 4.9 → 5
+            ]),
+            calendar: calendar,
+            now: date("2026-01-31")
+        )
+        let byStar = Dictionary(uniqueKeysWithValues: stats.ratingHistogram.map { ($0.stars, $0.count) })
+        #expect(byStar[5] == 1)
+        #expect(byStar[4] == 2)
+        #expect(byStar[3] == 1)
+    }
+
+    /// Star rows snap the score to the nearest half star.
+    @Test func starRowsSnapToNearestHalf() {
+        let row = { (s: Double) in (1...5).map { StarScale.symbol(for: $0, stars: s) } }
+        #expect(row(4.3) == ["star.fill", "star.fill", "star.fill", "star.fill", "star.leadinghalf.filled"])
+        #expect(row(4.2) == ["star.fill", "star.fill", "star.fill", "star.fill", "star"])
+        #expect(row(4.8) == Array(repeating: "star.fill", count: 5))
+        #expect(row(0.1) == Array(repeating: "star", count: 5))
+        #expect(CommunityStats(ratings: [8.2, 9.8], vibeHexes: []).starCounts == [0, 0, 0, 1, 1])
     }
 
     /// An unrated log stores 0, which would otherwise open a "0 stars" column that isn't one

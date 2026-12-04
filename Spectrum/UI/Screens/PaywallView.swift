@@ -411,7 +411,8 @@ private struct RatingsCard: View {
     let ratings: [Double]
 
     var body: some View {
-        let buckets = (1...10).map { b in ratings.filter { Int($0.rounded()) == b }.count }
+        // Nearest half star; a 0.1 (stored 0.2) still counts in the ½ bar.
+        let buckets = (1...10).map { b in ratings.filter { max(1, Int($0.rounded())) == b }.count }
         let peak = max(buckets.max() ?? 0, 1)
         VStack(alignment: .trailing) {
             Spacer()
