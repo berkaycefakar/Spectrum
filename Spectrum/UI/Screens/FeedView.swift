@@ -224,7 +224,10 @@ struct FeedView: View {
                 Task { await loadFeedData() }
             }
             .refreshable {
-                await loadFeedData()
+                // Detached from the refresh gesture's own task: SwiftUI cancels that task when
+                // the feed re-renders mid-refresh, which cancelled the request and left the
+                // feed showing "No activity yet" over logs that exist.
+                await Task { await loadFeedData(isRefresh: true) }.value
             }
         }
         .onChange(of: reselection.token(for: 0)) { _, _ in
@@ -240,7 +243,7 @@ struct FeedView: View {
     }
     
     // Fetch reviews from followed users (or recent reviews if not following anyone)
-    private func loadFeedData() async {
+    private func loadFeedData(isRefresh: Bool = false) async {
         #if DEBUG
         if DemoMode.isOn {
             currentUserId = DemoData.me.id
@@ -254,7 +257,8 @@ struct FeedView: View {
         #endif
         launchTrace("feed: load start")
         await MainActor.run {
-            self.isLoading = true
+            // A pull-to-refresh keeps the cards on screen; only an empty feed shows skeletons.
+            if !(isRefresh && !self.reviews.isEmpty) { self.isLoading = true }
             self.errorMessage = nil
         }
 
@@ -278,19 +282,23 @@ struct FeedView: View {
             }
 
             // Try the people you follow first (may fail if the follows table doesn't exist).
+            // A failed request throws to the catch below instead of becoming an empty page:
+            // `try?` here used to turn a dropped connection into "No activity yet".
             var page = popular
-                ? ((try? await SupabaseManager.shared.fetchPopularReviews()) ?? .empty)
+                ? try await SupabaseManager.shared.fetchPopularReviews()
                 : ((try? await SupabaseManager.shared.fetchFollowingReviews(userId: currentUser.id)) ?? .empty)
             var showingRecent = false
 
             // Following nobody, or nobody you follow has logged anything: fall back to
             // everyone's recent logs so the first screen isn't empty.
             if !popular && page.reviews.isEmpty && !page.hasMore {
-                page = (try? await SupabaseManager.shared.fetchRecentReviews()) ?? .empty
+                page = try await SupabaseManager.shared.fetchRecentReviews()
                 showingRecent = true
             }
 
             launchTrace("feed: \(page.reviews.count) reviews fetched (recent=\(showingRecent))")
+            // The tab was switched while this was in flight: the newer load owns the screen.
+            guard await MainActor.run(body: { (self.mode == .popular) == popular }) else { return }
             await MainActor.run {
                 self.currentUserId = currentUser.id
                 self.reviews = page.reviews
@@ -315,7 +323,9 @@ struct FeedView: View {
         } catch {
             debugLog("Failed to load feed: \(error)")
             await MainActor.run {
-                self.errorMessage = error.localizedDescription
+                // Keep what's on screen if there is something; a failed refresh shouldn't
+                // wipe a feed that was fine a second ago.
+                if self.reviews.isEmpty { self.errorMessage = error.localizedDescription }
                 self.isLoading = false
             }
         }
