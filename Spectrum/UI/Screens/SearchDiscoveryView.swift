@@ -941,20 +941,17 @@ struct ArtistRow: View {
 
 struct UserRow: View {
     let profile: Profile
+    /// Shows a "Follows you" tag under the name.
+    var followsYou: Bool = false
     
     var body: some View {
         NavigationLink(value: AppRoute.user(profile.id)) {
             HStack(spacing: 12) {
-                // Avatar
+                // Avatar. The accent circle used to sit 4pt wider than the photo, which drew
+                // an orange ring around every picture; now it's only the no-photo fallback.
                 ZStack {
                     Circle()
-                        .fill(
-                            LinearGradient(
-                                colors: [Color.spectrumAccent, Color.spectrumAccent],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
+                        .fill(profile.avatarUrl == nil ? Color.spectrumAccent : Color.white.opacity(0.08))
                         .frame(width: 50, height: 50)
                     
                     if let avatarUrl = profile.avatarUrl, let url = URL(string: avatarUrl) {
@@ -968,12 +965,16 @@ struct UserRow: View {
                                     .foregroundStyle(.white)
                             }
                         }
-                        .frame(width: 46, height: 46)
+                        .frame(width: 50, height: 50)
                         .clipShape(Circle())
-                    } else {
-                        Text(String((profile.username ?? "U").prefix(1)).uppercased())
+                    } else if let name = profile.username, !name.isEmpty {
+                        Text(String(name.prefix(1)).uppercased())
                             .font(.headline)
                             .fontWeight(.bold)
+                            .foregroundStyle(.white)
+                    } else {
+                        // No username yet: a person glyph, not a "U" that reads as an initial.
+                        Image(systemName: "person.fill")
                             .foregroundStyle(.white)
                     }
                 }
@@ -990,6 +991,16 @@ struct UserRow: View {
                             .font(.caption)
                             .foregroundStyle(.white.opacity(0.6))
                             .lineLimit(1)
+                    }
+
+                    if followsYou {
+                        Text("Follows you", bundle: appStringsBundle)
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.white.opacity(0.75))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(.white.opacity(0.12), in: Capsule())
+                            .padding(.top, 2)
                     }
                 }
                 

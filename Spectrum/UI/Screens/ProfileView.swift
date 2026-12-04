@@ -304,7 +304,8 @@ struct ProfileView: View {
             .sheet(isPresented: $showFollowersSheet) {
                 FollowersFollowingListView(
                     title: String(localized: "Followers", bundle: appStringsBundle),
-                    profiles: followers
+                    profiles: followers,
+                    hidesFollowsYou: true
                 )
             }
             .sheet(isPresented: $showFollowingSheet) {

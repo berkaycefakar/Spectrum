@@ -5960,6 +5960,16 @@
           }
         }
       }
+    },
+    "Follows you": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seni takip ediyor"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

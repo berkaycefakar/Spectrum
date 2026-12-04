@@ -1213,6 +1213,18 @@ final class SupabaseManager {
         return rows.map(\.following_id)
     }
 
+    /// Ids of everyone who follows `userId`. Just the ids, for "Follows you" tags.
+    func followerIds(userId: UUID) async throws -> [UUID] {
+        struct FollowRow: Decodable { let follower_id: UUID }
+        let rows: [FollowRow] = try await client
+            .from("follows")
+            .select("follower_id")
+            .eq("following_id", value: userId)
+            .execute()
+            .value
+        return rows.map(\.follower_id)
+    }
+
     func getFollowing(userId: UUID) async throws -> [Profile] {
         struct FollowRow: Codable {
             let following_id: UUID
